@@ -5,7 +5,7 @@ import 'widgets/timer_settings_card.dart';
 import 'widgets/slowburn_settings_card.dart';
 import 'widgets/miscellaneous_settings_card.dart';
 import 'widgets/counter_settings_card.dart';
-import 'widgets/reset_settings_button.dart';
+import 'widgets/credits_settings_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -36,8 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
           CounterSettingsCard(onUpdate: _refreshSettings),
           const SizedBox(height: 24),
-          ResetSettingsButton(onUpdate: _refreshSettings),
-          const SizedBox(height: 24),
+          CreditsSettingsCard(onUpdate: _refreshSettings),
         ],
       ),
     );

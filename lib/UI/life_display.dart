@@ -252,8 +252,6 @@ class _LifeDisplayState extends State<LifeDisplay> {
     return activeIcons;
   }
 
-  /// A single line of active counters. If they don't all fit, the line
-  /// pages through them with "…" marking that more come before/after.
   Widget _buildActiveCountersRow() {
     final List<Widget> items = _buildActiveCounterItems();
     if (items.isEmpty) {
@@ -295,12 +293,12 @@ class _LifeDisplayState extends State<LifeDisplay> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasPrev) ...[_rowText('…'), const SizedBox(width: 4)],
+                if (hasPrev) ...[_rowText(' ... '), const SizedBox(width: 4)],
                 for (int i = 0; i < pageItems.length; i++) ...[
                   if (i > 0) const SizedBox(width: _counterSpacing),
                   pageItems[i],
                 ],
-                if (hasNext) ...[const SizedBox(width: 4), _rowText('…')],
+                if (hasNext) ...[const SizedBox(width: 4), _rowText(' ... ')],
               ],
             ),
           ),

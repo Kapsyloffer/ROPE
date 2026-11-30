@@ -65,18 +65,14 @@ class Settings {
   static bool useCustomCounters = false;
   static bool passOnCenter = true;
 
-  /// Seconds between pages in the active counters row under the life total.
   static int counterPageSeconds = 3;
 
-  /// Used when custom counters are off.
   static final List<CounterDefinition> builtInCounterDefinitions =
       List.unmodifiable(CounterDefinition.presets());
 
-  /// The editable library from the Counters card.
   static List<CounterDefinition> customCounterDefinitions =
       CounterDefinition.presets();
 
-  /// The library players pick from in game.
   static List<CounterDefinition> get counterDefinitions => useCustomCounters
       ? customCounterDefinitions
       : builtInCounterDefinitions;
@@ -84,7 +80,6 @@ class Settings {
   static List<CounterDefinition> get defaultCounterDefinitions =>
       counterDefinitions.where((d) => d.isDefault).toList();
 
-  /// Each seat's chosen counters. Null means "use the library defaults".
   static List<List<String>?> playerCounterIds = [];
 
   static List<CounterDefinition> countersForPlayer(int order) {
@@ -173,7 +168,6 @@ class Settings {
     startLife = prefs.getInt('startLife') ?? 40;
     useTimer = prefs.getBool('useTimer') ?? true;
 
-    // Fixed: Casts to num? first to safely parse ints saved as doubles
     startTime = (prefs.get('startTime') as num?)?.toDouble() ?? 10.0;
     burnInterval = (prefs.get('burnInterval') as num?)?.toDouble() ?? 1.5;
 
