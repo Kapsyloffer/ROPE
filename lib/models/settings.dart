@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'counters.dart';
 
 enum BurnMode { damage, poison, time }
 
@@ -58,7 +62,28 @@ class Settings {
 
   static bool useCommanderDamage = true;
   static bool useCounters = true;
+  static bool useCustomCounters = false;
   static bool passOnCenter = true;
+
+  static final List<CounterDefinition> builtInCounterDefinitions =
+      List.unmodifiable(CounterDefinition.presets());
+
+  static List<CounterDefinition> customCounterDefinitions =
+      CounterDefinition.presets();
+
+  static List<CounterDefinition> get counterDefinitions => useCustomCounters
+      ? customCounterDefinitions
+      : builtInCounterDefinitions;
+
+  static List<CounterDefinition> get defaultCounterDefinitions =>
+      counterDefinitions.where((d) => d.isDefault).toList();
+
+  static CounterDefinition? findCounterDefinition(String id) {
+    for (final def in counterDefinitions) {
+      if (def.id == id) return def;
+    }
+    return null;
+  }
 
   static late SharedPreferences prefs;
 
@@ -94,7 +119,12 @@ class Settings {
 
     prefs.setBool('useCommanderDamage', useCommanderDamage);
     prefs.setBool('useCounters', useCounters);
+    prefs.setBool('useCustomCounters', useCustomCounters);
     prefs.setBool('passOnCenter', passOnCenter);
+    prefs.setString(
+      'counterDefinitions',
+      jsonEncode(customCounterDefinitions.map((d) => d.toJson()).toList()),
+    );
 
     prefs.setStringList('playerColors', colorStrings);
     prefs.setStringList('playerTextColors', textColorStrings);
@@ -116,7 +146,6 @@ class Settings {
     startLife = prefs.getInt('startLife') ?? 40;
     useTimer = prefs.getBool('useTimer') ?? true;
 
-    // Fixed: Casts to num? first to safely parse ints saved as doubles
     startTime = (prefs.get('startTime') as num?)?.toDouble() ?? 10.0;
     burnInterval = (prefs.get('burnInterval') as num?)?.toDouble() ?? 1.5;
 
@@ -132,7 +161,9 @@ class Settings {
     burnTime = (prefs.get('burnTime') as num?)?.toDouble() ?? 1.0;
     useCommanderDamage = prefs.getBool('useCommanderDamage') ?? true;
     useCounters = prefs.getBool('useCounters') ?? true;
+    useCustomCounters = prefs.getBool('useCustomCounters') ?? false;
     passOnCenter = prefs.getBool('passOnCenter') ?? false;
+    customCounterDefinitions = _loadCounterDefinitions();
 
     List<Color> defaultColors = [
       Colors.amber.shade200,
@@ -216,6 +247,18 @@ class Settings {
     }
     while (playerPartnerImageUrls.length < players) {
       playerPartnerImageUrls.add('');
+    }
+  }
+
+  static List<CounterDefinition> _loadCounterDefinitions() {
+    final String? raw = prefs.getString('counterDefinitions');
+    if (raw == null) return CounterDefinition.presets();
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => CounterDefinition.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return CounterDefinition.presets();
     }
   }
 

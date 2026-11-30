@@ -1,6 +1,7 @@
 import 'dart:async' as async;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/player.dart';
 import '../models/settings.dart';
@@ -183,6 +184,11 @@ class _TimerDisplayState extends State<TimerDisplay>
     });
   }
 
+  void _handleTimeAdjust(double amount) {
+    HapticFeedback.lightImpact();
+    widget.onTimeAdjust(amount);
+  }
+
   void _handleTapDown(double amount) {
     _isHolding = false;
     _initialHoldTimer?.cancel();
@@ -190,11 +196,11 @@ class _TimerDisplayState extends State<TimerDisplay>
 
     _initialHoldTimer = async.Timer(const Duration(milliseconds: 500), () {
       _isHolding = true;
-      widget.onTimeAdjust(amount * 4);
+      _handleTimeAdjust(amount * 4);
       _periodicHoldTimer = async.Timer.periodic(
         const Duration(milliseconds: 500),
         (t) {
-          widget.onTimeAdjust(amount * 4);
+          _handleTimeAdjust(amount * 4);
         },
       );
     });
@@ -226,7 +232,7 @@ class _TimerDisplayState extends State<TimerDisplay>
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            if (!_isHolding) widget.onTimeAdjust(amount);
+            if (!_isHolding) _handleTimeAdjust(amount);
           },
           onTapDown: (_) => _handleTapDown(amount),
           onTapUp: (_) => _handleTapUp(),
@@ -322,6 +328,9 @@ class _TimerDisplayState extends State<TimerDisplay>
         }
       },
       onLongPress: () {
+        if (!_isEditingTimer) {
+          HapticFeedback.mediumImpact();
+        }
         setState(() {
           _isEditingTimer = true;
         });

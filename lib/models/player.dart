@@ -27,7 +27,7 @@ class Player {
       alive = true,
       timer = Timer() {
     commanderDamage = CommanderDamage(Settings.players);
-    counters = PlayerCounters();
+    counters = PlayerCounters(Settings.defaultCounterDefinitions);
   }
 
   void reset() {
@@ -39,7 +39,7 @@ class Player {
     queuePosition = 0;
     timer.reset();
     commanderDamage = CommanderDamage(Settings.players);
-    counters.reset();
+    counters.reset(Settings.defaultCounterDefinitions);
   }
 
   void addLife(int amount) {
@@ -91,6 +91,9 @@ class Player {
     queuePosition = json['queuePosition'] ?? 0;
     timer.loadFromJson(json['timer']);
     commanderDamage.loadFromJson(json['commanderDamage']);
-    counters.loadFromJson(json['counters']);
+    counters.loadFromJson(
+      json['counters'] as Map<String, dynamic>?,
+      Settings.counterDefinitions,
+    );
   }
 }

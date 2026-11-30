@@ -1,13 +1,13 @@
 import 'dart:async' as async;
 
 import 'package:flutter/material.dart';
-import 'package:fluttericon/rpg_awesome_icons.dart';
 
 import '../models/player.dart';
 import '../models/settings.dart';
 import '../models/counters.dart';
 import '../helpers/outlined_text.dart';
 import '../helpers/outlined_icon.dart';
+import '../helpers/counter_icons.dart';
 
 class LifeDisplay extends StatefulWidget {
   final Player player;
@@ -162,11 +162,6 @@ class _LifeDisplayState extends State<LifeDisplay> {
 
   Widget _buildActiveCountersRow() {
     final counters = widget.player.counters.activeCounters;
-    final int poison = counters['poison']?.amount ?? 0;
-    final int energy = counters['energy']?.amount ?? 0;
-    final PairCounter? tax = counters['commanderTax'] as PairCounter?;
-    final bool monarch =
-        (counters['monarch'] as ToggleCounter?)?.enabled ?? false;
     final bool hasPartner = Settings.hasPartner[widget.player.order];
 
     List<Widget> activeIcons = [];
@@ -177,11 +172,18 @@ class _LifeDisplayState extends State<LifeDisplay> {
     bool useOutline = Settings.playerUseOutline[widget.player.order];
     Color outlineColor = Settings.playerOutlineColors[widget.player.order];
 
-    Widget buildItem(Widget iconWidget, [String? text]) {
+    Widget buildItem(CounterDefinition def, [String? text]) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          iconWidget,
+          CounterIcon(
+            def.icon,
+            size: 20,
+            color: textColor,
+            useOutline: useOutline,
+            outlineColor: outlineColor,
+            strokeWidth: 2.0,
+          ),
           if (text != null) ...[
             const SizedBox(width: 4),
             OutlinedText(
@@ -200,84 +202,22 @@ class _LifeDisplayState extends State<LifeDisplay> {
       );
     }
 
-    if (poison > 0) {
-      activeIcons.add(
-        buildItem(
-          OutlinedText(
-            'Φ',
-            style: TextStyle(
-              color: textColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-            ),
-            useOutline: useOutline,
-            outlineColor: outlineColor,
-            strokeWidth: 2.0,
-          ),
-          '$poison',
-        ),
-      );
-    }
-    if (energy > 0) {
-      activeIcons.add(
-        buildItem(
-          OutlinedIcon(
-            Icons.bolt,
-            color: textColor,
-            size: 20,
-            useOutline: useOutline,
-            outlineColor: outlineColor,
-            strokeWidth: 2.0,
-          ),
-          '$energy',
-        ),
-      );
-    }
-    if (tax != null) {
-      if (tax.amounts[0] > 0) {
-        activeIcons.add(
-          buildItem(
-            OutlinedIcon(
-              Icons.shield_outlined,
-              color: textColor,
-              size: 20,
-              useOutline: useOutline,
-              outlineColor: outlineColor,
-              strokeWidth: 2.0,
-            ),
-            '${tax.amounts[0]}',
-          ),
-        );
+    for (final def in Settings.counterDefinitions) {
+      final Counter? counter = counters[def.id];
+      if (counter == null) continue;
+
+      if (counter is ToggleCounter) {
+        if (counter.enabled) activeIcons.add(buildItem(def));
+      } else if (counter is PairCounter) {
+        if (counter.amounts[0] > 0) {
+          activeIcons.add(buildItem(def, '${counter.amounts[0]}'));
+        }
+        if (hasPartner && counter.amounts[1] > 0) {
+          activeIcons.add(buildItem(def, '${counter.amounts[1]}'));
+        }
+      } else if (counter.amount > 0) {
+        activeIcons.add(buildItem(def, '${counter.amount}'));
       }
-      if (hasPartner && tax.amounts[1] > 0) {
-        activeIcons.add(
-          buildItem(
-            OutlinedIcon(
-              Icons.shield_outlined,
-              color: textColor,
-              size: 20,
-              useOutline: useOutline,
-              outlineColor: outlineColor,
-              strokeWidth: 2.0,
-            ),
-            '${tax.amounts[1]}',
-          ),
-        );
-      }
-    }
-    if (monarch) {
-      activeIcons.add(
-        buildItem(
-          OutlinedIcon(
-            RpgAwesome.crown,
-            color: textColor,
-            size: 20,
-            useOutline: useOutline,
-            outlineColor: outlineColor,
-            strokeWidth: 2.0,
-          ),
-        ),
-      );
     }
 
     if (activeIcons.isEmpty) return const SizedBox.shrink();
@@ -314,73 +254,67 @@ class _LifeDisplayState extends State<LifeDisplay> {
               onTap: (Settings.passOnCenter && Settings.useTimer)
                   ? widget.onTimerTap
                   : null,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Positioned(
-                        bottom: Settings.useTimer
-                            ? 12.0
-                            : (constraints.maxHeight / 7),
-                        left: 0,
-                        right: 0,
-                        child: IgnorePointer(child: _buildActiveCountersRow()),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned(
+                    bottom: 12,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(child: _buildActiveCountersRow()),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: OutlinedText(
+                      '${widget.player.curLife}',
+                      style: TextStyle(
+                        fontSize: 80,
+                        fontWeight: FontWeight.bold,
+                        color: widget.player.alive
+                            ? Settings.playerTextColors[widget.player.order]
+                            : Colors.red,
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: OutlinedText(
-                          '${widget.player.curLife}',
-                          style: TextStyle(
-                            fontSize: 80,
-                            fontWeight: FontWeight.bold,
-                            color: widget.player.alive
-                                ? Settings.playerTextColors[widget.player.order]
-                                : Colors.red,
+                      useOutline:
+                          Settings.playerUseOutline[widget.player.order],
+                      outlineColor:
+                          Settings.playerOutlineColors[widget.player.order],
+                      strokeWidth: 4.0,
+                    ),
+                  ),
+                  if (_showLifeDelta && _lifeDelta != 0)
+                    Positioned(
+                      top: 12,
+                      left: _lifeDelta < 0 ? 8 : null,
+                      right: _lifeDelta > 0 ? 8 : null,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 300),
+                        opacity: _lifeDeltaOpacity,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                          useOutline:
-                              Settings.playerUseOutline[widget.player.order],
-                          outlineColor:
-                              Settings.playerOutlineColors[widget.player.order],
-                          strokeWidth: 4.0,
-                        ),
-                      ),
-                      if (_showLifeDelta && _lifeDelta != 0)
-                        Positioned(
-                          top: 12,
-                          left: _lifeDelta < 0 ? 8 : null,
-                          right: _lifeDelta > 0 ? 8 : null,
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 300),
-                            opacity: _lifeDeltaOpacity,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              child: OutlinedText(
-                                _lifeDelta > 0 ? '+$_lifeDelta' : '$_lifeDelta',
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.bold,
-                                  color: widget.player.alive
-                                      ? Settings.playerTextColors[widget
-                                            .player
-                                            .order]
-                                      : Colors.red,
-                                ),
-                                useOutline: Settings
-                                    .playerUseOutline[widget.player.order],
-                                outlineColor: Settings
-                                    .playerOutlineColors[widget.player.order],
-                                strokeWidth: 3.0,
-                              ),
+                          child: OutlinedText(
+                            _lifeDelta > 0 ? '+$_lifeDelta' : '$_lifeDelta',
+                            style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.bold,
+                              color: widget.player.alive
+                                  ? Settings.playerTextColors[widget
+                                        .player
+                                        .order]
+                                  : Colors.red,
                             ),
+                            useOutline:
+                                Settings.playerUseOutline[widget.player.order],
+                            outlineColor: Settings
+                                .playerOutlineColors[widget.player.order],
+                            strokeWidth: 3.0,
                           ),
                         ),
-                    ],
-                  );
-                },
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

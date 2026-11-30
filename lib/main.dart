@@ -202,8 +202,16 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       _showMenu = false;
       if (_game.players.length != Settings.players) {
         _initGame();
+      } else {
+        for (var p in _game.players) {
+          bool wasAlive = p.alive;
+          p.counters.sync(Settings.counterDefinitions);
+          p.alive = p.checkAlive();
+          _game.checkState(p, wasAlive);
+        }
       }
     });
+    _saveState();
   }
 
   void _adjustLife(Player player, int amount) {
@@ -248,31 +256,41 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     _saveState();
   }
 
-  void _adjustCounter(Player player, String counterType, int amount) {
+  void _adjustCounter(Player player, String counterId, int amount) {
     setState(() {
       bool wasAlive = player.alive;
+      Counter? counter = player.counters.activeCounters[counterId];
 
-      if (counterType == 'monarch') {
-        if (player.counters.activeCounters['monarch'] is ToggleCounter) {
-          ToggleCounter monarchCounter =
-              player.counters.activeCounters['monarch'] as ToggleCounter;
-          bool newState = !monarchCounter.enabled;
+      if (counter == null && amount != 0) {
+        final CounterDefinition? def = Settings.findCounterDefinition(
+          counterId,
+        );
+        if (def != null) {
+          player.counters.add(def);
+          counter = player.counters.activeCounters[counterId];
+        }
+      }
 
-          if (newState) {
+      if (counter is ToggleCounter) {
+        if (amount != 0) {
+          bool newState = !counter.enabled;
+          final bool exclusive =
+              Settings.findCounterDefinition(counterId)?.exclusive ?? false;
+
+          if (newState && exclusive) {
             for (var p in _game.players) {
-              if (p.counters.activeCounters['monarch'] is ToggleCounter) {
-                (p.counters.activeCounters['monarch'] as ToggleCounter)
-                        .enabled =
-                    false;
+              final Counter? other = p.counters.activeCounters[counterId];
+              if (other is ToggleCounter) {
+                other.enabled = false;
               }
             }
           }
-          monarchCounter.enabled = newState;
+          counter.enabled = newState;
         }
-      } else if (player.counters.activeCounters.containsKey(counterType)) {
-        player.counters.activeCounters[counterType]!.amount += amount;
-        if (player.counters.activeCounters[counterType]!.amount < 0) {
-          player.counters.activeCounters[counterType]!.amount = 0;
+      } else if (counter != null && counter is! PairCounter) {
+        counter.amount += amount;
+        if (counter.amount < 0) {
+          counter.amount = 0;
         }
       }
 

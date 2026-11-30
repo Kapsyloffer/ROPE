@@ -62,6 +62,18 @@ class MiscellaneousSettingsCard extends StatelessWidget {
                 onUpdate();
               },
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.tune),
+              title: const Text('Custom counters (Experimental)'),
+              value: Settings.useCustomCounters,
+              onChanged: Settings.useCounters
+                  ? (value) {
+                      Settings.useCustomCounters = value;
+                      Settings.save();
+                      onUpdate();
+                    }
+                  : null,
+            ),
           ],
         ),
       ),

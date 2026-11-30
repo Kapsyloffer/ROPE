@@ -242,7 +242,6 @@ class _SlowBurnSettingsCardState extends State<SlowBurnSettingsCard> {
                     onChanged: (value) {
                       double? parsedValue = parseMMSS(value);
                       if (parsedValue != null) {
-                        // Spara direkt som minuter!
                         Settings.burnInterval = parsedValue;
                         Settings.save();
                       }

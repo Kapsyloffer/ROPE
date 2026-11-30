@@ -52,7 +52,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _flipController;
   int _lastLife = 0;
-  int _lastPoison = 0;
+  int _lastLethal = 0;
   bool _isFlashing = false;
   bool _isBurnTriggered = false;
   async.Timer? _flashTimer;
@@ -61,7 +61,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
   void initState() {
     super.initState();
     _lastLife = widget.player.curLife;
-    _lastPoison = widget.player.counters.activeCounters['poison']?.amount ?? 0;
+    _lastLethal = widget.player.counters.lethalTotal;
     widget.player.onBurnVisual = _handleBurnVisual;
     _flipController = AnimationController(
       vsync: this,
@@ -100,8 +100,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
   void didUpdateWidget(covariant PlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    final int currentPoison =
-        widget.player.counters.activeCounters['poison']?.amount ?? 0;
+    final int currentLethal = widget.player.counters.lethalTotal;
 
     if (oldWidget.player != widget.player) {
       if (oldWidget.player.onBurnVisual == _handleBurnVisual) {
@@ -112,15 +111,15 @@ class _PlayerWidgetState extends State<PlayerWidget>
       _isFlashing = false;
       _isBurnTriggered = false;
       _lastLife = widget.player.curLife;
-      _lastPoison = currentPoison;
+      _lastLethal = currentLethal;
     } else {
       final bool fromBurn = _isBurnTriggered;
       _isBurnTriggered = false;
 
       final int lifeDiff = widget.player.curLife - _lastLife;
-      final int poisonDiff = currentPoison - _lastPoison;
+      final int lethalDiff = currentLethal - _lastLethal;
 
-      if (lifeDiff < 0 || poisonDiff > 0) {
+      if (lifeDiff < 0 || lethalDiff > 0) {
         if (!fromBurn) {
           HapticFeedback.mediumImpact();
           _triggerFlash(needsSetState: false);
@@ -130,7 +129,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
       }
 
       _lastLife = widget.player.curLife;
-      _lastPoison = currentPoison;
+      _lastLethal = currentLethal;
     }
 
     if (oldWidget.resetTrigger != widget.resetTrigger) {

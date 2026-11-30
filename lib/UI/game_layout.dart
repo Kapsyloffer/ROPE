@@ -122,7 +122,6 @@ class _GameLayoutState extends State<GameLayout> {
   final ValueNotifier<int> _highlightedNotifier = ValueNotifier<int>(-1);
   async.Timer? _rollTimer;
 
-  // This link bridges the position of the MenuRow to the floating button
   final LayerLink _menuLink = LayerLink();
 
   @override
@@ -215,7 +214,6 @@ class _GameLayoutState extends State<GameLayout> {
       (max, p) => p.queuePosition > max ? p.queuePosition : max,
     );
 
-    // Target marks exactly where the MenuRow is dynamically placed in the flex layout
     Widget centerMenuWidget = CompositedTransformTarget(
       link: _menuLink,
       child: MenuRow(
@@ -237,7 +235,6 @@ class _GameLayoutState extends State<GameLayout> {
       alignment: Alignment.center,
       children: [
         layoutColumn,
-        // The follower completely floats over everything but dynamically anchors to the Target
         Positioned(
           left: 0,
           top: 0,
