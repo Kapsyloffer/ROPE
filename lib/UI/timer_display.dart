@@ -184,11 +184,6 @@ class _TimerDisplayState extends State<TimerDisplay>
     });
   }
 
-  void _handleTimeAdjust(double amount) {
-    HapticFeedback.lightImpact();
-    widget.onTimeAdjust(amount);
-  }
-
   void _handleTapDown(double amount) {
     _isHolding = false;
     _initialHoldTimer?.cancel();
@@ -196,11 +191,11 @@ class _TimerDisplayState extends State<TimerDisplay>
 
     _initialHoldTimer = async.Timer(const Duration(milliseconds: 500), () {
       _isHolding = true;
-      _handleTimeAdjust(amount * 4);
+      widget.onTimeAdjust(amount * 4);
       _periodicHoldTimer = async.Timer.periodic(
         const Duration(milliseconds: 500),
         (t) {
-          _handleTimeAdjust(amount * 4);
+          widget.onTimeAdjust(amount * 4);
         },
       );
     });
@@ -232,7 +227,7 @@ class _TimerDisplayState extends State<TimerDisplay>
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            if (!_isHolding) _handleTimeAdjust(amount);
+            if (!_isHolding) widget.onTimeAdjust(amount);
           },
           onTapDown: (_) => _handleTapDown(amount),
           onTapUp: (_) => _handleTapUp(),
@@ -316,6 +311,14 @@ class _TimerDisplayState extends State<TimerDisplay>
               : Settings.playerTextColors[widget.player.order])
         : Colors.red;
 
+    final bool priorityOnTap =
+        Settings.passOnCenter &&
+        Settings.usePriority &&
+        widget.player.alive &&
+        widget.player.timer.active &&
+        !widget.player.isPriority &&
+        !widget.player.isInterrupting;
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -323,14 +326,14 @@ class _TimerDisplayState extends State<TimerDisplay>
           setState(() {
             _isEditingTimer = false;
           });
+        } else if (priorityOnTap) {
+          HapticFeedback.heavyImpact();
+          widget.onPriorityCheck?.call();
         } else {
           widget.onTimerTap();
         }
       },
       onLongPress: () {
-        if (!_isEditingTimer) {
-          HapticFeedback.mediumImpact();
-        }
         setState(() {
           _isEditingTimer = true;
         });
@@ -351,6 +354,21 @@ class _TimerDisplayState extends State<TimerDisplay>
         child: Stack(
           alignment: Alignment.center,
           children: [
+            if (priorityOnTap && !_isEditingTimer)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: Icon(
+                        Icons.rotate_right,
+                        color: ropeColor.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (Settings.useSlowBurn &&
                 widget.player.alive &&
                 widget.player.timer.active)
@@ -515,7 +533,7 @@ class _TimerDisplayState extends State<TimerDisplay>
                   left: 12,
                   child: Icon(Icons.warning, size: 36, color: ropeColor),
                 ),
-              if (Settings.usePriority)
+              if (Settings.usePriority && !Settings.passOnCenter)
                 Positioned(
                   right: 8,
                   child: Material(
