@@ -16,6 +16,8 @@ class CounterSettingsCard extends StatefulWidget {
 }
 
 class _CounterSettingsCardState extends State<CounterSettingsCard> {
+  static const List<int> _pageSecondOptions = [2, 3, 4, 5, 8, 10];
+
   void _save() {
     Settings.save();
     widget.onUpdate?.call();
@@ -71,15 +73,108 @@ class _CounterSettingsCardState extends State<CounterSettingsCard> {
     _ => def.type.label,
   };
 
-  @override
-  Widget build(BuildContext context) {
-    final bool enabled = Settings.useCounters && Settings.useCustomCounters;
+  Widget _buildPageTimeTile() {
+    final List<int> options = {
+      ..._pageSecondOptions,
+      Settings.counterPageSeconds,
+    }.toList()..sort();
+
+    return ListTile(
+      leading: const Icon(Icons.timer_outlined),
+      title: const Text('Counter page time'),
+      trailing: DropdownButton<int>(
+        value: Settings.counterPageSeconds,
+        underline: const SizedBox(),
+        items: [
+          for (final seconds in options)
+            DropdownMenuItem(value: seconds, child: Text('${seconds}s')),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          setState(() => Settings.counterPageSeconds = value);
+          _save();
+        },
+      ),
+    );
+  }
+
+  Widget _buildLibrary() {
     final List<CounterDefinition> library = Settings.customCounterDefinitions;
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          itemCount: library.length,
+          onReorder: _onReorder,
+          itemBuilder: (context, index) {
+            final def = library[index];
+            return ListTile(
+              key: ValueKey(def.id),
+              contentPadding: const EdgeInsets.only(left: 0, right: 4),
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.drag_handle),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 32,
+                    child: Center(child: CounterIcon(def.icon, size: 24)),
+                  ),
+                ],
+              ),
+              title: Text(def.name),
+              subtitle: Text(_subtitle(def)),
+              trailing: Tooltip(
+                message: 'Add to new games',
+                child: Checkbox(
+                  value: def.isDefault,
+                  onChanged: (value) => _setDefault(index, value ?? false),
+                ),
+              ),
+              onTap: () => _openEditor(existing: def),
+            );
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: Tooltip(
+            message: 'Add counter',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _openEditor(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade400),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool countersOn = Settings.useCounters;
+    final bool libraryEnabled = countersOn && Settings.useCustomCounters;
+
     return Opacity(
-      opacity: enabled ? 1.0 : 0.5,
+      opacity: countersOn ? 1.0 : 0.5,
       child: IgnorePointer(
-        ignoring: !enabled,
+        ignoring: !countersOn,
         child: Card(
           elevation: 2,
           shape: RoundedRectangleBorder(
@@ -108,65 +203,13 @@ class _CounterSettingsCardState extends State<CounterSettingsCard> {
                   ),
                 ),
                 const Divider(),
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  itemCount: library.length,
-                  onReorder: _onReorder,
-                  itemBuilder: (context, index) {
-                    final def = library[index];
-                    return ListTile(
-                      key: ValueKey(def.id),
-                      contentPadding: const EdgeInsets.only(left: 0, right: 4),
-                      leading: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: const Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Icon(Icons.drag_handle),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 32,
-                            child: Center(
-                              child: CounterIcon(def.icon, size: 24),
-                            ),
-                          ),
-                        ],
-                      ),
-                      title: Text(def.name),
-                      subtitle: Text(_subtitle(def)),
-                      trailing: Tooltip(
-                        message: 'Add to new games',
-                        child: Checkbox(
-                          value: def.isDefault,
-                          onChanged: (value) =>
-                              _setDefault(index, value ?? false),
-                        ),
-                      ),
-                      onTap: () => _openEditor(existing: def),
-                    );
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                  child: Tooltip(
-                    message: 'Add counter',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => _openEditor(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade400),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.add),
-                      ),
-                    ),
+                _buildPageTimeTile(),
+                const Divider(),
+                Opacity(
+                  opacity: libraryEnabled ? 1.0 : 0.5,
+                  child: IgnorePointer(
+                    ignoring: !libraryEnabled,
+                    child: _buildLibrary(),
                   ),
                 ),
               ],

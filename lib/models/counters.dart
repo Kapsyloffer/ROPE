@@ -93,7 +93,7 @@ class CounterDefinition {
       id: 'initiative',
       name: 'Initiative',
       type: CounterType.toggle,
-      icon: 'dungeon',
+      icon: 'd20',
       exclusive: true,
     ),
     const CounterDefinition(

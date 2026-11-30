@@ -26,6 +26,10 @@ class LifeDisplay extends StatefulWidget {
 }
 
 class _LifeDisplayState extends State<LifeDisplay> {
+  static const double _counterItemWidth = 60;
+  static const double _counterSpacing = 12;
+  static const double _ellipsisWidth = 20;
+
   int _lifeDelta = 0;
   bool _showLifeDelta = false;
   async.Timer? _lifeDeltaTimer;
@@ -38,15 +42,40 @@ class _LifeDisplayState extends State<LifeDisplay> {
   async.Timer? _periodicHoldTimer;
   bool _isHolding = false;
 
+  async.Timer? _counterPageTimer;
+  int _counterPageSeconds = 0;
+  int _counterPage = 0;
+  int _counterPageCount = 1;
+
   @override
   void initState() {
     super.initState();
     _lastLife = widget.player.curLife;
+    _startCounterPaging();
+  }
+
+  void _startCounterPaging() {
+    _counterPageTimer?.cancel();
+    _counterPageSeconds = Settings.counterPageSeconds;
+    _counterPageTimer = async.Timer.periodic(
+      Duration(seconds: _counterPageSeconds),
+      (_) {
+        if (mounted && _counterPageCount > 1) {
+          setState(
+            () => _counterPage = (_counterPage + 1) % _counterPageCount,
+          );
+        }
+      },
+    );
   }
 
   @override
   void didUpdateWidget(covariant LifeDisplay oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (_counterPageSeconds != Settings.counterPageSeconds) {
+      _startCounterPaging();
+    }
 
     if (oldWidget.player != widget.player) {
       _lifeDeltaTimer?.cancel();
@@ -59,6 +88,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
       _showLifeDelta = false;
       _isHolding = false;
       _lastLife = widget.player.curLife;
+      _counterPage = 0;
       return;
     }
 
@@ -160,17 +190,29 @@ class _LifeDisplayState extends State<LifeDisplay> {
     );
   }
 
-  Widget _buildActiveCountersRow() {
+  Color get _rowTextColor => widget.player.alive
+      ? Settings.playerTextColors[widget.player.order]
+      : Colors.red;
+
+  Widget _rowText(String text) {
+    return OutlinedText(
+      text,
+      style: TextStyle(
+        color: _rowTextColor,
+        fontWeight: FontWeight.bold,
+        fontSize: 16,
+        height: 1.0,
+      ),
+      useOutline: Settings.playerUseOutline[widget.player.order],
+      outlineColor: Settings.playerOutlineColors[widget.player.order],
+      strokeWidth: 2.0,
+    );
+  }
+
+  List<Widget> _buildActiveCounterItems() {
     final counters = widget.player.counters.activeCounters;
     final bool hasPartner = Settings.hasPartner[widget.player.order];
-
-    List<Widget> activeIcons = [];
-    Color textColor = widget.player.alive
-        ? Settings.playerTextColors[widget.player.order]
-        : Colors.red;
-
-    bool useOutline = Settings.playerUseOutline[widget.player.order];
-    Color outlineColor = Settings.playerOutlineColors[widget.player.order];
+    final List<Widget> activeIcons = [];
 
     Widget buildItem(CounterDefinition def, [String? text]) {
       return Row(
@@ -179,25 +221,12 @@ class _LifeDisplayState extends State<LifeDisplay> {
           CounterIcon(
             def.icon,
             size: 20,
-            color: textColor,
-            useOutline: useOutline,
-            outlineColor: outlineColor,
+            color: _rowTextColor,
+            useOutline: Settings.playerUseOutline[widget.player.order],
+            outlineColor: Settings.playerOutlineColors[widget.player.order],
             strokeWidth: 2.0,
           ),
-          if (text != null) ...[
-            const SizedBox(width: 4),
-            OutlinedText(
-              text,
-              style: TextStyle(
-                color: textColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-              useOutline: useOutline,
-              outlineColor: outlineColor,
-              strokeWidth: 2.0,
-            ),
-          ],
+          if (text != null) ...[const SizedBox(width: 4), _rowText(text)],
         ],
       );
     }
@@ -220,13 +249,63 @@ class _LifeDisplayState extends State<LifeDisplay> {
       }
     }
 
-    if (activeIcons.isEmpty) return const SizedBox.shrink();
+    return activeIcons;
+  }
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      alignment: WrapAlignment.center,
-      children: activeIcons,
+  /// A single line of active counters. If they don't all fit, the line
+  /// pages through them with "…" marking that more come before/after.
+  Widget _buildActiveCountersRow() {
+    final List<Widget> items = _buildActiveCounterItems();
+    if (items.isEmpty) {
+      _counterPageCount = 1;
+      return const SizedBox.shrink();
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double slot = _counterItemWidth + _counterSpacing;
+        final bool fitsAll =
+            items.length * slot - _counterSpacing <= constraints.maxWidth;
+        final double available = fitsAll
+            ? constraints.maxWidth
+            : constraints.maxWidth - 2 * (_ellipsisWidth + 4);
+        final int perPage = fitsAll
+            ? items.length
+            : ((available + _counterSpacing) / slot).floor().clamp(
+                1,
+                items.length,
+              );
+
+        final int pageCount = (items.length / perPage).ceil();
+        _counterPageCount = pageCount;
+        final int page = _counterPage % pageCount;
+        final bool hasPrev = page > 0;
+        final bool hasNext = page < pageCount - 1;
+
+        final List<Widget> pageItems = items.sublist(
+          page * perPage,
+          (page * perPage + perPage).clamp(0, items.length),
+        );
+
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          child: FittedBox(
+            key: ValueKey('$page/$pageCount'),
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasPrev) ...[_rowText('…'), const SizedBox(width: 4)],
+                for (int i = 0; i < pageItems.length; i++) ...[
+                  if (i > 0) const SizedBox(width: _counterSpacing),
+                  pageItems[i],
+                ],
+                if (hasNext) ...[const SizedBox(width: 4), _rowText('…')],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -236,6 +315,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
     _lifeDeltaHideTimer?.cancel();
     _initialHoldTimer?.cancel();
     _periodicHoldTimer?.cancel();
+    _counterPageTimer?.cancel();
     super.dispose();
   }
 
@@ -261,6 +341,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
                     bottom: 12,
                     left: 0,
                     right: 0,
+                    height: 24,
                     child: IgnorePointer(child: _buildActiveCountersRow()),
                   ),
                   FittedBox(
