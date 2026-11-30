@@ -131,7 +131,9 @@ class _CounterSettingsCardState extends State<CounterSettingsCard> {
                           ),
                           SizedBox(
                             width: 32,
-                            child: Center(child: CounterIcon(def.icon, size: 24)),
+                            child: Center(
+                              child: CounterIcon(def.icon, size: 24),
+                            ),
                           ),
                         ],
                       ),

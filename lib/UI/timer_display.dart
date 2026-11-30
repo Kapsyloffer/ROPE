@@ -73,7 +73,7 @@ class _TimerDisplayState extends State<TimerDisplay>
       duration: const Duration(seconds: 1),
     );
 
-  _heartController = AnimationController(
+    _heartController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     );

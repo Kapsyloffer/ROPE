@@ -229,9 +229,10 @@ class PlayerCounters {
     return false;
   }
 
-  int get lethalTotal => activeCounters.values
-      .whereType<LethalCounter>()
-      .fold(0, (sum, c) => sum + c.amount);
+  int get lethalTotal => activeCounters.values.whereType<LethalCounter>().fold(
+    0,
+    (sum, c) => sum + c.amount,
+  );
 
   void reset(List<CounterDefinition> defaults) {
     activeCounters.clear();

@@ -144,10 +144,7 @@ class _CountersGridState extends State<CountersGrid> {
                     Expanded(
                       flex: 2,
                       child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: number,
-                        ),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: number),
                       ),
                     ),
                     _buildCounterAdjustButton(Icons.add, () {
