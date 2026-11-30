@@ -61,9 +61,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
       Duration(seconds: _counterPageSeconds),
       (_) {
         if (mounted && _counterPageCount > 1) {
-          setState(
-            () => _counterPage = (_counterPage + 1) % _counterPageCount,
-          );
+          setState(() => _counterPage = (_counterPage + 1) % _counterPageCount);
         }
       },
     );

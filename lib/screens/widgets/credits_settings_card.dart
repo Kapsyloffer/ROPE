@@ -17,10 +17,7 @@ class CreditsSettingsCard extends StatelessWidget {
         ),
         child: const Text(
           'Made in Sweden 🇸🇪🇸🇪🇸🇪',
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: Colors.grey, fontSize: 12),
         ),
       ),
     );

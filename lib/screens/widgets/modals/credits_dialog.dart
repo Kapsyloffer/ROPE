@@ -8,11 +8,7 @@ class CreditsDialog extends StatelessWidget {
   const CreditsDialog({super.key, required this.onUpdate});
 
   static const List<(String, String, String)> _credits = [
-    (
-      'RPG Awesome',
-      'Daniela Howe & Ivan Montiel',
-      'Font: SIL OFL 1.1',
-    ),
+    ('RPG Awesome', 'Daniela Howe & Ivan Montiel', 'Font: SIL OFL 1.1'),
     (
       'Game-icons.net',
       'Lorc, Delapouite & contributors',
@@ -23,16 +19,8 @@ class CreditsDialog extends StatelessWidget {
       'Fonticons, Inc.',
       'Icons: CC BY 4.0 · Font: SIL OFL 1.1',
     ),
-    (
-      'Material Icons',
-      'Google',
-      'Apache License 2.0',
-    ),
-    (
-      'fluttericon',
-      'rbcprolabs',
-      'MIT License',
-    ),
+    ('Material Icons', 'Google', 'Apache License 2.0'),
+    ('fluttericon', 'rbcprolabs', 'MIT License'),
   ];
 
   @override

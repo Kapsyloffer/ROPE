@@ -73,9 +73,8 @@ class Settings {
   static List<CounterDefinition> customCounterDefinitions =
       CounterDefinition.presets();
 
-  static List<CounterDefinition> get counterDefinitions => useCustomCounters
-      ? customCounterDefinitions
-      : builtInCounterDefinitions;
+  static List<CounterDefinition> get counterDefinitions =>
+      useCustomCounters ? customCounterDefinitions : builtInCounterDefinitions;
 
   static List<CounterDefinition> get defaultCounterDefinitions =>
       counterDefinitions.where((d) => d.isDefault).toList();
