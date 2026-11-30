@@ -78,6 +78,24 @@ class Settings {
   static List<CounterDefinition> get defaultCounterDefinitions =>
       counterDefinitions.where((d) => d.isDefault).toList();
 
+  static List<List<String>?> playerCounterIds = [];
+
+  static List<CounterDefinition> countersForPlayer(int order) {
+    final List<String>? ids = order < playerCounterIds.length
+        ? playerCounterIds[order]
+        : null;
+    if (ids == null) return defaultCounterDefinitions;
+    return counterDefinitions.where((d) => ids.contains(d.id)).toList();
+  }
+
+  static void savePlayerCounters(int order, List<String> ids) {
+    while (playerCounterIds.length <= order) {
+      playerCounterIds.add(null);
+    }
+    playerCounterIds[order] = List.of(ids);
+    prefs.setString('playerCounterIds', jsonEncode(playerCounterIds));
+  }
+
   static CounterDefinition? findCounterDefinition(String id) {
     for (final def in counterDefinitions) {
       if (def.id == id) return def;
@@ -125,6 +143,7 @@ class Settings {
       'counterDefinitions',
       jsonEncode(customCounterDefinitions.map((d) => d.toJson()).toList()),
     );
+    prefs.setString('playerCounterIds', jsonEncode(playerCounterIds));
 
     prefs.setStringList('playerColors', colorStrings);
     prefs.setStringList('playerTextColors', textColorStrings);
@@ -164,6 +183,7 @@ class Settings {
     useCustomCounters = prefs.getBool('useCustomCounters') ?? false;
     passOnCenter = prefs.getBool('passOnCenter') ?? false;
     customCounterDefinitions = _loadCounterDefinitions();
+    playerCounterIds = _loadPlayerCounterIds();
 
     List<Color> defaultColors = [
       Colors.amber.shade200,
@@ -259,6 +279,22 @@ class Settings {
           .toList();
     } catch (_) {
       return CounterDefinition.presets();
+    }
+  }
+
+  static List<List<String>?> _loadPlayerCounterIds() {
+    final String? raw = prefs.getString('playerCounterIds');
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map<List<String>?>(
+            (e) => e == null
+                ? null
+                : (e as List).map((id) => id as String).toList(),
+          )
+          .toList();
+    } catch (_) {
+      return [];
     }
   }
 

@@ -345,15 +345,11 @@ class _CountersGridState extends State<CountersGrid> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (int r = 0; r < rows.length; r++)
+        for (final row in rows)
           Expanded(
-            // A lone trailing action tile ([ + ] / Done) only needs half height.
-            flex: (r == rows.length - 1 && rows.length > 1 && rows[r].length == 1)
-                ? 1
-                : 2,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: rows[r],
+              children: row,
             ),
           ),
       ],
@@ -385,6 +381,7 @@ class _CountersGridState extends State<CountersGrid> {
     } else {
       counters.add(def);
     }
+    Settings.savePlayerCounters(_order, counters.activeCounters.keys.toList());
     widget.onCounterAdjust(def.id, 0);
   }
 

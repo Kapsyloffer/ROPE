@@ -27,7 +27,7 @@ class Player {
       alive = true,
       timer = Timer() {
     commanderDamage = CommanderDamage(Settings.players);
-    counters = PlayerCounters(Settings.defaultCounterDefinitions);
+    counters = PlayerCounters(Settings.countersForPlayer(order));
   }
 
   void reset() {
@@ -39,7 +39,7 @@ class Player {
     queuePosition = 0;
     timer.reset();
     commanderDamage = CommanderDamage(Settings.players);
-    counters.reset(Settings.defaultCounterDefinitions);
+    counters.reset(Settings.countersForPlayer(order));
   }
 
   void addLife(int amount) {
