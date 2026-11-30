@@ -208,7 +208,6 @@ class _LifeDisplayState extends State<LifeDisplay> {
   }
 
   List<Widget> _buildActiveCounterItems() {
-    final counters = widget.player.counters.activeCounters;
     final bool hasPartner = Settings.hasPartner[widget.player.order];
     final List<Widget> activeIcons = [];
 
@@ -230,7 +229,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
     }
 
     for (final def in Settings.counterDefinitions) {
-      final Counter? counter = counters[def.id];
+      final Counter? counter = widget.player.counters.lookup(def.id);
       if (counter == null) continue;
 
       if (counter is ToggleCounter) {

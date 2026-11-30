@@ -382,21 +382,41 @@ class _CountersGridState extends State<CountersGrid> {
     widget.onCounterAdjust(def.id, 0);
   }
 
+  String? _parkedLabel(CounterDefinition def) {
+    if (widget.player.counters.isActive(def.id)) return null;
+    final Counter? counter = widget.player.counters.retainedCounters[def.id];
+    if (counter == null) return null;
+    if (counter is ToggleCounter) return counter.enabled ? 'On' : null;
+    if (counter is PairCounter) {
+      final List<int> shown = [
+        if (counter.amounts[0] > 0) counter.amounts[0],
+        if (Settings.hasPartner[_order] && counter.amounts[1] > 0)
+          counter.amounts[1],
+      ];
+      if (shown.isEmpty) return null;
+      return shown.join(' · ');
+    }
+    if (counter.amount <= 0) return null;
+    return '${counter.amount}';
+  }
+
   Widget _buildPickerTile(CounterDefinition def) {
     final bool isActive = widget.player.counters.isActive(def.id);
-    final Color color = isActive ? _textColor : _inactiveColor;
+    final String? parked = _parkedLabel(def);
+    final bool emphasized = isActive || parked != null;
+    final Color color = emphasized ? _textColor : _inactiveColor;
 
     return Expanded(
       child: Container(
         margin: const EdgeInsets.all(4.0),
         decoration: BoxDecoration(
-          color: isActive
-              ? _textColor.withValues(alpha: 0.15)
+          color: emphasized
+              ? _textColor.withValues(alpha: isActive ? 0.15 : 0.08)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8.0),
           border: Border.all(
-            color: isActive ? _textColor : _borderColor,
-            width: isActive ? 2.0 : 1.0,
+            color: emphasized ? _textColor : _borderColor,
+            width: emphasized ? 2.0 : 1.0,
           ),
         ),
         child: Material(
@@ -415,7 +435,7 @@ class _CountersGridState extends State<CountersGrid> {
                       _counterIcon(def, 28, color: color),
                       const SizedBox(width: 8),
                       OutlinedText(
-                        def.name,
+                        parked == null ? def.name : '${def.name} $parked',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,

@@ -190,6 +190,11 @@ class CounterDefinition {
 class PlayerCounters {
   final Map<String, Counter> activeCounters = {};
 
+  /// Taken off the player's counter board, but still shown on the life total.
+  /// A player can stop interacting with poison once the threat is gone without
+  /// wiping a count that still matters.
+  final Map<String, Counter> retainedCounters = {};
+
   PlayerCounters(List<CounterDefinition> defaults) {
     for (final def in defaults) {
       add(def);
@@ -198,12 +203,56 @@ class PlayerCounters {
 
   bool isActive(String id) => activeCounters.containsKey(id);
 
+  Counter? lookup(String id) => activeCounters[id] ?? retainedCounters[id];
+
   void add(CounterDefinition def) {
-    activeCounters.putIfAbsent(def.id, def.createCounter);
+    if (activeCounters.containsKey(def.id)) return;
+    final Counter? retained = retainedCounters.remove(def.id);
+    if (retained != null && def.matches(retained)) {
+      if (retained is LethalCounter) {
+        retained.lethalAmount = def.lethalAmount;
+      }
+      activeCounters[def.id] = retained;
+      return;
+    }
+    activeCounters[def.id] = def.createCounter();
   }
 
   void remove(String id) {
-    activeCounters.remove(id);
+    final Counter? counter = activeCounters.remove(id);
+    if (counter != null && _shouldRetain(counter)) {
+      retainedCounters[id] = counter;
+    } else {
+      retainedCounters.remove(id);
+    }
+  }
+
+  void setToggleEnabled(String id, bool enabled) {
+    final Counter? active = activeCounters[id];
+    if (active is ToggleCounter) {
+      active.enabled = enabled;
+      return;
+    }
+    final Counter? retained = retainedCounters[id];
+    if (retained is ToggleCounter) {
+      retained.enabled = enabled;
+      pruneRetained(id);
+    }
+  }
+
+  void pruneRetained(String id) {
+    final Counter? counter = retainedCounters[id];
+    if (counter != null && !_shouldRetain(counter)) {
+      retainedCounters.remove(id);
+    }
+  }
+
+  bool _shouldRetain(Counter counter) {
+    if (counter is ToggleCounter) return counter.enabled;
+    if (counter is PairCounter) {
+      return counter.amounts.any((amount) => amount > 0);
+    }
+    return counter.amount > 0;
   }
 
   void sync(List<CounterDefinition> library) {
@@ -218,10 +267,29 @@ class PlayerCounters {
         counter.lethalAmount = def.lethalAmount;
       }
     }
+
+    retainedCounters.removeWhere(
+      (id, _) => !byId.containsKey(id) || activeCounters.containsKey(id),
+    );
+    for (final id in retainedCounters.keys.toList()) {
+      final def = byId[id]!;
+      final counter = retainedCounters[id]!;
+      if (!def.matches(counter)) {
+        retainedCounters.remove(id);
+      } else if (counter is LethalCounter) {
+        counter.lethalAmount = def.lethalAmount;
+      }
+    }
+    retainedCounters.removeWhere((_, counter) => !_shouldRetain(counter));
+  }
+
+  Iterable<Counter> get _allCounters sync* {
+    yield* activeCounters.values;
+    yield* retainedCounters.values;
   }
 
   bool isLethal() {
-    for (var counter in activeCounters.values) {
+    for (var counter in _allCounters) {
       if (counter is LethalCounter && counter.isLethal()) {
         return true;
       }
@@ -229,19 +297,24 @@ class PlayerCounters {
     return false;
   }
 
-  int get lethalTotal => activeCounters.values.whereType<LethalCounter>().fold(
+  int get lethalTotal => _allCounters.whereType<LethalCounter>().fold(
     0,
     (sum, c) => sum + c.amount,
   );
 
   void reset(List<CounterDefinition> defaults) {
     activeCounters.clear();
+    retainedCounters.clear();
     for (final def in defaults) {
       add(def);
     }
   }
 
-  Map<String, dynamic> toJson() => activeCounters.map(
+  Map<String, dynamic> toJson() => _encode(activeCounters);
+
+  Map<String, dynamic> retainedToJson() => _encode(retainedCounters);
+
+  Map<String, dynamic> _encode(Map<String, Counter> counters) => counters.map(
     (id, counter) => MapEntry(id, switch (counter) {
       PairCounter c => c.amounts,
       ToggleCounter c => c.enabled,
@@ -253,9 +326,28 @@ class PlayerCounters {
     Map<String, dynamic>? json,
     List<CounterDefinition> library,
   ) {
+    _loadInto(activeCounters, json, library);
+  }
+
+  void loadRetainedFromJson(
+    Map<String, dynamic>? json,
+    List<CounterDefinition> library,
+  ) {
+    _loadInto(retainedCounters, json, library);
+    retainedCounters.removeWhere(
+      (id, counter) =>
+          activeCounters.containsKey(id) || !_shouldRetain(counter),
+    );
+  }
+
+  void _loadInto(
+    Map<String, Counter> target,
+    Map<String, dynamic>? json,
+    List<CounterDefinition> library,
+  ) {
+    target.clear();
     if (json == null) return;
     final byId = {for (final def in library) def.id: def};
-    activeCounters.clear();
     json.forEach((id, value) {
       final def = byId[id];
       if (def == null) return;
@@ -273,7 +365,7 @@ class PlayerCounters {
           counter is! ToggleCounter) {
         counter.amount = value.toInt();
       }
-      activeCounters[id] = counter;
+      target[id] = counter;
     });
   }
 }

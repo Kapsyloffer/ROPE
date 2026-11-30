@@ -259,7 +259,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   void _adjustCounter(Player player, String counterId, int amount) {
     setState(() {
       bool wasAlive = player.alive;
-      Counter? counter = player.counters.activeCounters[counterId];
+      Counter? counter = player.counters.lookup(counterId);
 
       if (counter == null && amount != 0) {
         final CounterDefinition? def = Settings.findCounterDefinition(
@@ -279,19 +279,19 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
 
           if (newState && exclusive) {
             for (var p in _game.players) {
-              final Counter? other = p.counters.activeCounters[counterId];
-              if (other is ToggleCounter) {
-                other.enabled = false;
-              }
+              if (identical(p, player)) continue;
+              p.counters.setToggleEnabled(counterId, false);
             }
           }
           counter.enabled = newState;
+          player.counters.pruneRetained(counterId);
         }
       } else if (counter != null && counter is! PairCounter) {
         counter.amount += amount;
         if (counter.amount < 0) {
           counter.amount = 0;
         }
+        player.counters.pruneRetained(counterId);
       }
 
       player.alive = player.checkAlive();

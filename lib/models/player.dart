@@ -80,6 +80,7 @@ class Player {
     'timer': timer.toJson(),
     'commanderDamage': commanderDamage.toJson(),
     'counters': counters.toJson(),
+    'retainedCounters': counters.retainedToJson(),
   };
 
   void loadFromJson(Map<String, dynamic> json) {
@@ -93,6 +94,10 @@ class Player {
     commanderDamage.loadFromJson(json['commanderDamage']);
     counters.loadFromJson(
       json['counters'] as Map<String, dynamic>?,
+      Settings.counterDefinitions,
+    );
+    counters.loadRetainedFromJson(
+      json['retainedCounters'] as Map<String, dynamic>?,
       Settings.counterDefinitions,
     );
   }
