@@ -1,4 +1,5 @@
 import 'dart:async' as async;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,8 @@ class TimerDisplay extends StatefulWidget {
 
 class _TimerDisplayState extends State<TimerDisplay>
     with TickerProviderStateMixin {
+  static const double _urgentSeconds = 5.0;
+
   bool _showTimeIncrement = false;
   async.Timer? _delayTimer;
   async.Timer? _timeIncrementTimer;
@@ -50,6 +53,7 @@ class _TimerDisplayState extends State<TimerDisplay>
 
   late AnimationController _ropeController;
   late AnimationController _antsController;
+  late AnimationController _heartController;
 
   @override
   void initState() {
@@ -69,9 +73,17 @@ class _TimerDisplayState extends State<TimerDisplay>
       duration: const Duration(seconds: 1),
     );
 
+  _heartController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    _ropeController.addListener(_updateHeartbeat);
+
     if (widget.isNextInQueue) {
       _antsController.repeat();
     }
+
+    _updateHeartbeat();
 
     if (!Settings.useSlowBurn) {
       return;
@@ -124,7 +136,47 @@ class _TimerDisplayState extends State<TimerDisplay>
     }
 
     _handleRopeAnimation();
+    _updateHeartbeat();
     _lastTime = widget.player.timer.curTime;
+  }
+
+  bool get _isUrgent {
+    final player = widget.player;
+    if (!player.alive || !player.timer.active) return false;
+
+    final bool timeRunningOut =
+        Settings.useTimer &&
+        player.timer.curTime > 0 &&
+        player.timer.curTime <= _urgentSeconds;
+
+    final double burnSeconds = Settings.burnInterval * 60.0;
+    final bool burnImminent =
+        Settings.useSlowBurn &&
+        burnSeconds > 0 &&
+        _ropeController.isAnimating &&
+        (1.0 - _ropeController.value) * burnSeconds <= _urgentSeconds;
+
+    return timeRunningOut || burnImminent;
+  }
+
+  void _updateHeartbeat() {
+    if (!mounted) return;
+    if (_isUrgent) {
+      if (!_heartController.isAnimating) _heartController.repeat();
+    } else if (_heartController.isAnimating || _heartController.value != 0) {
+      _heartController.stop();
+      _heartController.value = 0.0;
+    }
+  }
+
+  double _heartbeat(double t) {
+    double beat(double start) {
+      final double x = (t - start) / 0.14;
+      if (x < 0 || x > 1) return 0;
+      return math.sin(x * math.pi);
+    }
+
+    return math.max(beat(0.0), beat(0.22) * 0.75);
   }
 
   void _handleRopeAnimation() {
@@ -252,8 +304,10 @@ class _TimerDisplayState extends State<TimerDisplay>
 
   @override
   void dispose() {
+    _ropeController.removeListener(_updateHeartbeat);
     _ropeController.dispose();
     _antsController.dispose();
+    _heartController.dispose();
     _timeIncrementTimer?.cancel();
     _delayTimer?.cancel();
     _initialHoldTimer?.cancel();
@@ -354,6 +408,20 @@ class _TimerDisplayState extends State<TimerDisplay>
         child: Stack(
           alignment: Alignment.center,
           children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _heartController,
+                  builder: (context, child) {
+                    final double pulse = _heartbeat(_heartController.value);
+                    if (pulse <= 0) return const SizedBox.shrink();
+                    return ColoredBox(
+                      color: Colors.black.withValues(alpha: pulse * 0.2),
+                    );
+                  },
+                ),
+              ),
+            ),
             if (priorityOnTap && !_isEditingTimer)
               Positioned.fill(
                 child: IgnorePointer(
