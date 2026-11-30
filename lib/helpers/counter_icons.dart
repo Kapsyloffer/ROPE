@@ -137,16 +137,28 @@ class CounterIcon extends StatelessWidget {
     final String? glyph = option.glyph;
 
     if (glyph != null) {
-      return OutlinedText(
-        glyph,
-        style: TextStyle(
-          fontSize: glyph.length > 1 ? size * 0.75 : size,
-          fontWeight: FontWeight.bold,
-          color: resolvedColor,
+      return SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: OutlinedText(
+              glyph,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: glyph.length > 1 ? size * 0.75 : size,
+                fontWeight: FontWeight.bold,
+                color: resolvedColor,
+                height: 1.0,
+                leadingDistribution: TextLeadingDistribution.even,
+              ),
+              useOutline: useOutline,
+              outlineColor: outlineColor,
+              strokeWidth: strokeWidth,
+            ),
+          ),
         ),
-        useOutline: useOutline,
-        outlineColor: outlineColor,
-        strokeWidth: strokeWidth,
       );
     }
 
