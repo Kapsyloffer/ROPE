@@ -51,6 +51,10 @@ class _TimerDisplayState extends State<TimerDisplay>
   async.Timer? _periodicHoldTimer;
   bool _isHolding = false;
 
+  double _lastHeartValue = -1.0;
+  bool _beat1Fired = false;
+  bool _beat2Fired = false;
+
   late AnimationController _ropeController;
   late AnimationController _antsController;
   late AnimationController _heartController;
@@ -77,6 +81,7 @@ class _TimerDisplayState extends State<TimerDisplay>
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     );
+    _heartController.addListener(_handleHeartTick);
     _ropeController.addListener(_updateHeartbeat);
 
     if (widget.isNextInQueue) {
@@ -119,6 +124,9 @@ class _TimerDisplayState extends State<TimerDisplay>
       _showTimeIncrement = false;
       _timeIncOpacity = 0.0;
       _timeIncAlignment = const Alignment(0.0, -0.8);
+      _lastHeartValue = -1.0;
+      _beat1Fired = false;
+      _beat2Fired = false;
     }
 
     if (widget.isNextInQueue && !_antsController.isAnimating) {
@@ -159,13 +167,41 @@ class _TimerDisplayState extends State<TimerDisplay>
     return timeRunningOut || burnImminent;
   }
 
+  void _handleHeartTick() {
+    if (!mounted || !_heartController.isAnimating) return;
+
+    final double v = _heartController.value;
+    if (v < _lastHeartValue) {
+      _beat1Fired = false;
+      _beat2Fired = false;
+    }
+
+    if (!_beat1Fired && v >= 0.0) {
+      _beat1Fired = true;
+      HapticFeedback.mediumImpact();
+    } else if (!_beat2Fired && v >= 0.22) {
+      _beat2Fired = true;
+      HapticFeedback.lightImpact();
+    }
+
+    _lastHeartValue = v;
+  }
+
   void _updateHeartbeat() {
     if (!mounted) return;
     if (_isUrgent) {
-      if (!_heartController.isAnimating) _heartController.repeat();
+      if (!_heartController.isAnimating) {
+        _lastHeartValue = -1.0;
+        _beat1Fired = false;
+        _beat2Fired = false;
+        _heartController.repeat();
+      }
     } else if (_heartController.isAnimating || _heartController.value != 0) {
       _heartController.stop();
       _heartController.value = 0.0;
+      _lastHeartValue = -1.0;
+      _beat1Fired = false;
+      _beat2Fired = false;
     }
   }
 
@@ -304,6 +340,7 @@ class _TimerDisplayState extends State<TimerDisplay>
 
   @override
   void dispose() {
+    _heartController.removeListener(_handleHeartTick);
     _ropeController.removeListener(_updateHeartbeat);
     _ropeController.dispose();
     _antsController.dispose();
