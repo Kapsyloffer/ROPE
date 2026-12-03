@@ -1,4 +1,5 @@
 import 'dart:async' as async;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -208,7 +209,6 @@ class _LifeDisplayState extends State<LifeDisplay> {
   }
 
   List<Widget> _buildActiveCounterItems() {
-    final counters = widget.player.counters.activeCounters;
     final bool hasPartner = Settings.hasPartner[widget.player.order];
     final List<Widget> activeIcons = [];
 
@@ -230,7 +230,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
     }
 
     for (final def in Settings.counterDefinitions) {
-      final Counter? counter = counters[def.id];
+      final Counter? counter = widget.player.counters.lookup(def.id);
       if (counter == null) continue;
 
       if (counter is ToggleCounter) {
@@ -281,107 +281,124 @@ class _LifeDisplayState extends State<LifeDisplay> {
     final bool showTopPill = Settings.showSwipePills && Settings.useCounters;
     final bool showBottomPill =
         Settings.showSwipePills && Settings.useCommanderDamage;
+    final double notchInset = (!Settings.useTimer && Settings.players == 2)
+        ? MediaQuery.viewPaddingOf(context).top
+        : 0.0;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double noTimerMargin = Settings.useTimer
+            ? 0.0
+            : Settings.players == 2
+            ? math.max(constraints.maxHeight * 0.15, notchInset + 8.0)
+            : (constraints.maxHeight * 0.12).clamp(12.0, 56.0);
+
+        return Stack(
+          fit: StackFit.expand,
           children: [
-            _buildAdjustButton(Icons.remove, -1),
-            Expanded(
-              flex: 2,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: (Settings.passOnCenter && Settings.useTimer)
-                    ? widget.onTimerTap
-                    : null,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: OutlinedText(
-                        '${widget.player.curLife}',
-                        style: TextStyle(
-                          fontSize: 80,
-                          fontWeight: FontWeight.bold,
-                          color: widget.player.alive
-                              ? Settings.playerTextColors[widget.player.order]
-                              : Colors.red,
-                        ),
-                        useOutline:
-                            Settings.playerUseOutline[widget.player.order],
-                        outlineColor:
-                            Settings.playerOutlineColors[widget.player.order],
-                        strokeWidth: 4.0,
-                      ),
-                    ),
-                    if (_showLifeDelta && _lifeDelta != 0)
-                      Positioned(
-                        top: 12,
-                        left: _lifeDelta < 0 ? 8 : null,
-                        right: _lifeDelta > 0 ? 8 : null,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 300),
-                          opacity: _lifeDeltaOpacity,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildAdjustButton(Icons.remove, -1),
+                Expanded(
+                  flex: 2,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: (Settings.passOnCenter && Settings.useTimer)
+                        ? widget.onTimerTap
+                        : null,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: OutlinedText(
+                            '${widget.player.curLife}',
+                            style: TextStyle(
+                              fontSize: 80,
+                              fontWeight: FontWeight.bold,
+                              color: widget.player.alive
+                                  ? Settings.playerTextColors[widget
+                                        .player
+                                        .order]
+                                  : Colors.red,
                             ),
-                            child: OutlinedText(
-                              _lifeDelta > 0 ? '+$_lifeDelta' : '$_lifeDelta',
-                              style: TextStyle(
-                                fontSize: 30,
-                                fontWeight: FontWeight.bold,
-                                color: widget.player.alive
-                                    ? Settings.playerTextColors[widget
-                                          .player
-                                          .order]
-                                    : Colors.red,
-                              ),
-                              useOutline: Settings
-                                  .playerUseOutline[widget.player.order],
-                              outlineColor: Settings
-                                  .playerOutlineColors[widget.player.order],
-                              strokeWidth: 3.0,
-                            ),
+                            useOutline: Settings
+                                .playerUseOutline[widget.player.order],
+                            outlineColor: Settings
+                                .playerOutlineColors[widget.player.order],
+                            strokeWidth: 4.0,
                           ),
                         ),
-                      ),
-                  ],
+                        if (_showLifeDelta && _lifeDelta != 0)
+                          Positioned(
+                            top: 12,
+                            left: _lifeDelta < 0 ? 8 : null,
+                            right: _lifeDelta > 0 ? 8 : null,
+                            child: AnimatedOpacity(
+                              duration: const Duration(milliseconds: 300),
+                              opacity: _lifeDeltaOpacity,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: OutlinedText(
+                                  _lifeDelta > 0
+                                      ? '+$_lifeDelta'
+                                      : '$_lifeDelta',
+                                  style: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.bold,
+                                    color: widget.player.alive
+                                        ? Settings.playerTextColors[widget
+                                              .player
+                                              .order]
+                                        : Colors.red,
+                                  ),
+                                  useOutline: Settings
+                                      .playerUseOutline[widget.player.order],
+                                  outlineColor: Settings
+                                      .playerOutlineColors[widget.player.order],
+                                  strokeWidth: 3.0,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                _buildAdjustButton(Icons.add, 1),
+              ],
             ),
-            _buildAdjustButton(Icons.add, 1),
+            if (showTopPill)
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                top: 6 + widget.topMargin,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(child: Center(child: _buildHandlePill())),
+              ),
+            if (showBottomPill)
+              Positioned(
+                bottom: 6 + notchInset,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(child: Center(child: _buildHandlePill())),
+              ),
+            Positioned(
+              bottom: (showBottomPill ? 12 : 4) + noTimerMargin,
+              left: 8,
+              right: 8,
+              height: 24,
+              child: IgnorePointer(child: _buildActiveCountersRow()),
+            ),
           ],
-        ),
-        if (showTopPill)
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            top: 6 + widget.topMargin,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(child: Center(child: _buildHandlePill())),
-          ),
-        if (showBottomPill)
-          Positioned(
-            bottom: 6,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(child: Center(child: _buildHandlePill())),
-          ),
-        Positioned(
-          bottom: showBottomPill ? 12 : 4,
-          left: 8,
-          right: 8,
-          height: 24,
-          child: IgnorePointer(child: _buildActiveCountersRow()),
-        ),
-      ],
+        );
+      },
     );
   }
 }
