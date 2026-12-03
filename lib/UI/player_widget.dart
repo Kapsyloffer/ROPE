@@ -27,6 +27,7 @@ class PlayerWidget extends StatefulWidget {
   final int resetTrigger;
   final ValueNotifier<int> highlightedNotifier;
   final bool isNextInQueue;
+  final double counterTopMargin;
 
   const PlayerWidget({
     super.key,
@@ -42,6 +43,7 @@ class PlayerWidget extends StatefulWidget {
     this.onPriorityCheck,
     this.rotations = 0,
     this.resetTrigger = 0,
+    this.counterTopMargin = 0.0,
   });
 
   @override
@@ -52,7 +54,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _flipController;
   int _lastLife = 0;
-  int _lastLethal = 0;
+  int _lastPoison = 0;
   bool _isFlashing = false;
   bool _isBurnTriggered = false;
   async.Timer? _flashTimer;
@@ -61,7 +63,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
   void initState() {
     super.initState();
     _lastLife = widget.player.curLife;
-    _lastLethal = widget.player.counters.lethalTotal;
+    _lastPoison = widget.player.counters.activeCounters['poison']?.amount ?? 0;
     widget.player.onBurnVisual = _handleBurnVisual;
     _flipController = AnimationController(
       vsync: this,
@@ -100,7 +102,8 @@ class _PlayerWidgetState extends State<PlayerWidget>
   void didUpdateWidget(covariant PlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    final int currentLethal = widget.player.counters.lethalTotal;
+    final int currentPoison =
+        widget.player.counters.activeCounters['poison']?.amount ?? 0;
 
     if (oldWidget.player != widget.player) {
       if (oldWidget.player.onBurnVisual == _handleBurnVisual) {
@@ -111,15 +114,15 @@ class _PlayerWidgetState extends State<PlayerWidget>
       _isFlashing = false;
       _isBurnTriggered = false;
       _lastLife = widget.player.curLife;
-      _lastLethal = currentLethal;
+      _lastPoison = currentPoison;
     } else {
       final bool fromBurn = _isBurnTriggered;
       _isBurnTriggered = false;
 
       final int lifeDiff = widget.player.curLife - _lastLife;
-      final int lethalDiff = currentLethal - _lastLethal;
+      final int poisonDiff = currentPoison - _lastPoison;
 
-      if (lifeDiff < 0 || lethalDiff > 0) {
+      if (lifeDiff < 0 || poisonDiff > 0) {
         if (!fromBurn) {
           HapticFeedback.mediumImpact();
           _triggerFlash(needsSetState: false);
@@ -129,7 +132,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
       }
 
       _lastLife = widget.player.curLife;
-      _lastLethal = currentLethal;
+      _lastPoison = currentPoison;
     }
 
     if (oldWidget.resetTrigger != widget.resetTrigger) {
@@ -208,9 +211,9 @@ class _PlayerWidgetState extends State<PlayerWidget>
     required double val,
     required int activeIndex,
   }) {
-    final double angle = (val - offset) * math.pi;
+    final double dy = offset - val;
 
-    if (angle.abs() >= (math.pi / 2)) {
+    if (dy.abs() >= 1.0) {
       return const SizedBox.shrink();
     }
 
@@ -223,12 +226,16 @@ class _PlayerWidgetState extends State<PlayerWidget>
       isIgnoring = val < 0.5;
     }
 
-    return Transform(
-      alignment: Alignment.center,
-      transform: Matrix4.identity()
-        ..setEntry(3, 2, 0.001)
-        ..rotateX(angle),
-      child: IgnorePointer(ignoring: isIgnoring, child: child),
+    final double t = dy.abs().clamp(0.0, 1.0);
+    return FractionalTranslation(
+      translation: Offset(0, dy),
+      child: Opacity(
+        opacity: 1.0 - (t * 0.4),
+        child: Transform.scale(
+          scale: 1.0 - (t * 0.08),
+          child: IgnorePointer(ignoring: isIgnoring, child: child),
+        ),
+      ),
     );
   }
 
@@ -309,6 +316,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
                                       player: widget.player,
                                       onCounterAdjust: widget.onCounterAdjust,
                                       isVisible: val <= -0.5,
+                                      topMargin: widget.counterTopMargin,
                                     ),
                                   ),
                                 ],
@@ -323,6 +331,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
                                     player: widget.player,
                                     onTimerTap: widget.onTimerTap,
                                     onLifeAdjust: widget.onLifeAdjust,
+                                    topMargin: widget.counterTopMargin,
                                   ),
                                 ),
                                 if (Settings.useCommanderDamage) ...[

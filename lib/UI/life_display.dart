@@ -1,6 +1,7 @@
 import 'dart:async' as async;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/player.dart';
 import '../models/settings.dart';
@@ -13,12 +14,14 @@ class LifeDisplay extends StatefulWidget {
   final Player player;
   final void Function(int) onLifeAdjust;
   final VoidCallback? onTimerTap;
+  final double topMargin;
 
   const LifeDisplay({
     super.key,
     required this.player,
     required this.onLifeAdjust,
     this.onTimerTap,
+    this.topMargin = 0.0,
   });
 
   @override
@@ -26,9 +29,7 @@ class LifeDisplay extends StatefulWidget {
 }
 
 class _LifeDisplayState extends State<LifeDisplay> {
-  static const double _counterItemWidth = 60;
   static const double _counterSpacing = 12;
-  static const double _ellipsisWidth = 20;
 
   int _lifeDelta = 0;
   bool _showLifeDelta = false;
@@ -42,38 +43,15 @@ class _LifeDisplayState extends State<LifeDisplay> {
   async.Timer? _periodicHoldTimer;
   bool _isHolding = false;
 
-  async.Timer? _counterPageTimer;
-  int _counterPageSeconds = 0;
-  int _counterPage = 0;
-  int _counterPageCount = 1;
-
   @override
   void initState() {
     super.initState();
     _lastLife = widget.player.curLife;
-    _startCounterPaging();
-  }
-
-  void _startCounterPaging() {
-    _counterPageTimer?.cancel();
-    _counterPageSeconds = Settings.counterPageSeconds;
-    _counterPageTimer = async.Timer.periodic(
-      Duration(seconds: _counterPageSeconds),
-      (_) {
-        if (mounted && _counterPageCount > 1) {
-          setState(() => _counterPage = (_counterPage + 1) % _counterPageCount);
-        }
-      },
-    );
   }
 
   @override
   void didUpdateWidget(covariant LifeDisplay oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (_counterPageSeconds != Settings.counterPageSeconds) {
-      _startCounterPaging();
-    }
 
     if (oldWidget.player != widget.player) {
       _lifeDeltaTimer?.cancel();
@@ -86,7 +64,6 @@ class _LifeDisplayState extends State<LifeDisplay> {
       _showLifeDelta = false;
       _isHolding = false;
       _lastLife = widget.player.curLife;
-      _counterPage = 0;
       return;
     }
 
@@ -207,7 +184,31 @@ class _LifeDisplayState extends State<LifeDisplay> {
     );
   }
 
+  Widget _buildHandlePill() {
+    final bool useOutline = Settings.playerUseOutline[widget.player.order];
+    final Color outlineColor =
+        Settings.playerOutlineColors[widget.player.order];
+
+    return Container(
+      width: 100,
+      height: 4,
+      decoration: BoxDecoration(
+        color: _rowTextColor.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(2),
+        boxShadow: useOutline
+            ? [
+                BoxShadow(
+                  color: outlineColor.withValues(alpha: 0.35),
+                  blurRadius: 2,
+                ),
+              ]
+            : null,
+      ),
+    );
+  }
+
   List<Widget> _buildActiveCounterItems() {
+    final counters = widget.player.counters.activeCounters;
     final bool hasPartner = Settings.hasPartner[widget.player.order];
     final List<Widget> activeIcons = [];
 
@@ -229,7 +230,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
     }
 
     for (final def in Settings.counterDefinitions) {
-      final Counter? counter = widget.player.counters.lookup(def.id);
+      final Counter? counter = counters[def.id];
       if (counter == null) continue;
 
       if (counter is ToggleCounter) {
@@ -251,57 +252,19 @@ class _LifeDisplayState extends State<LifeDisplay> {
 
   Widget _buildActiveCountersRow() {
     final List<Widget> items = _buildActiveCounterItems();
-    if (items.isEmpty) {
-      _counterPageCount = 1;
-      return const SizedBox.shrink();
-    }
+    if (items.isEmpty) return const SizedBox.shrink();
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double slot = _counterItemWidth + _counterSpacing;
-        final bool fitsAll =
-            items.length * slot - _counterSpacing <= constraints.maxWidth;
-        final double available = fitsAll
-            ? constraints.maxWidth
-            : constraints.maxWidth - 2 * (_ellipsisWidth + 4);
-        final int perPage = fitsAll
-            ? items.length
-            : ((available + _counterSpacing) / slot).floor().clamp(
-                1,
-                items.length,
-              );
-
-        final int pageCount = (items.length / perPage).ceil();
-        _counterPageCount = pageCount;
-        final int page = _counterPage % pageCount;
-        final bool hasPrev = page > 0;
-        final bool hasNext = page < pageCount - 1;
-
-        final List<Widget> pageItems = items.sublist(
-          page * perPage,
-          (page * perPage + perPage).clamp(0, items.length),
-        );
-
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 400),
-          child: FittedBox(
-            key: ValueKey('$page/$pageCount'),
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasPrev) ...[_rowText(' ... '), const SizedBox(width: 4)],
-                for (int i = 0; i < pageItems.length; i++) ...[
-                  if (i > 0) const SizedBox(width: _counterSpacing),
-                  pageItems[i],
-                ],
-                if (hasNext) ...[const SizedBox(width: 4), _rowText(' ... ')],
-              ],
-            ),
-          ),
-        );
-      },
+    final Widget row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: _counterSpacing),
+          items[i],
+        ],
+      ],
     );
+
+    return _CounterMarquee(child: row);
   }
 
   @override
@@ -310,93 +273,283 @@ class _LifeDisplayState extends State<LifeDisplay> {
     _lifeDeltaHideTimer?.cancel();
     _initialHoldTimer?.cancel();
     _periodicHoldTimer?.cancel();
-    _counterPageTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildAdjustButton(Icons.remove, -1),
-          Expanded(
-            flex: 2,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: (Settings.passOnCenter && Settings.useTimer)
-                  ? widget.onTimerTap
-                  : null,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    bottom: 12,
-                    left: 0,
-                    right: 0,
-                    height: 24,
-                    child: IgnorePointer(child: _buildActiveCountersRow()),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: OutlinedText(
-                      '${widget.player.curLife}',
-                      style: TextStyle(
-                        fontSize: 80,
-                        fontWeight: FontWeight.bold,
-                        color: widget.player.alive
-                            ? Settings.playerTextColors[widget.player.order]
-                            : Colors.red,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildAdjustButton(Icons.remove, -1),
+            Expanded(
+              flex: 2,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: (Settings.passOnCenter && Settings.useTimer)
+                    ? widget.onTimerTap
+                    : null,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: OutlinedText(
+                        '${widget.player.curLife}',
+                        style: TextStyle(
+                          fontSize: 80,
+                          fontWeight: FontWeight.bold,
+                          color: widget.player.alive
+                              ? Settings.playerTextColors[widget.player.order]
+                              : Colors.red,
+                        ),
+                        useOutline:
+                            Settings.playerUseOutline[widget.player.order],
+                        outlineColor:
+                            Settings.playerOutlineColors[widget.player.order],
+                        strokeWidth: 4.0,
                       ),
-                      useOutline:
-                          Settings.playerUseOutline[widget.player.order],
-                      outlineColor:
-                          Settings.playerOutlineColors[widget.player.order],
-                      strokeWidth: 4.0,
                     ),
-                  ),
-                  if (_showLifeDelta && _lifeDelta != 0)
-                    Positioned(
-                      top: 12,
-                      left: _lifeDelta < 0 ? 8 : null,
-                      right: _lifeDelta > 0 ? 8 : null,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 300),
-                        opacity: _lifeDeltaOpacity,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          child: OutlinedText(
-                            _lifeDelta > 0 ? '+$_lifeDelta' : '$_lifeDelta',
-                            style: TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.bold,
-                              color: widget.player.alive
-                                  ? Settings.playerTextColors[widget
-                                        .player
-                                        .order]
-                                  : Colors.red,
+                    if (_showLifeDelta && _lifeDelta != 0)
+                      Positioned(
+                        top: 12,
+                        left: _lifeDelta < 0 ? 8 : null,
+                        right: _lifeDelta > 0 ? 8 : null,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 300),
+                          opacity: _lifeDeltaOpacity,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                            useOutline:
-                                Settings.playerUseOutline[widget.player.order],
-                            outlineColor: Settings
-                                .playerOutlineColors[widget.player.order],
-                            strokeWidth: 3.0,
+                            child: OutlinedText(
+                              _lifeDelta > 0 ? '+$_lifeDelta' : '$_lifeDelta',
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.bold,
+                                color: widget.player.alive
+                                    ? Settings.playerTextColors[widget
+                                          .player
+                                          .order]
+                                    : Colors.red,
+                              ),
+                              useOutline: Settings
+                                  .playerUseOutline[widget.player.order],
+                              outlineColor: Settings
+                                  .playerOutlineColors[widget.player.order],
+                              strokeWidth: 3.0,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
+              ),
+            ),
+            _buildAdjustButton(Icons.add, 1),
+          ],
+        ),
+        if (Settings.useCounters)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            top: 6 + widget.topMargin,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(child: Center(child: _buildHandlePill())),
+          ),
+        if (Settings.useCommanderDamage)
+          Positioned(
+            bottom: 6,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(child: Center(child: _buildHandlePill())),
+          ),
+        Positioned(
+          bottom: Settings.useCommanderDamage ? 22 : 12,
+          left: 12,
+          right: 12,
+          height: 24,
+          child: IgnorePointer(child: _buildActiveCountersRow()),
+        ),
+      ],
+    );
+  }
+}
+
+class _CounterMarquee extends StatefulWidget {
+  final Widget child;
+
+  const _CounterMarquee({required this.child});
+
+  @override
+  State<_CounterMarquee> createState() => _CounterMarqueeState();
+}
+
+class _CounterMarqueeState extends State<_CounterMarquee>
+    with SingleTickerProviderStateMixin {
+  static const double _gap = 32.0;
+  static const double _pixelsPerSecond = 35.0;
+
+  late final AnimationController _controller;
+  double _contentWidth = 0;
+  double _viewportWidth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _syncAnimation() {
+    final bool shouldScroll =
+        _viewportWidth > 0 && _contentWidth > _viewportWidth;
+    if (!shouldScroll) {
+      if (_controller.isAnimating || _controller.value != 0.0) {
+        _controller.stop();
+        _controller.value = 0.0;
+      }
+      return;
+    }
+
+    final int durationMs = ((_contentWidth + _gap) / _pixelsPerSecond * 1000)
+        .round()
+        .clamp(1000, 600000);
+    if (_controller.duration?.inMilliseconds != durationMs) {
+      _controller.duration = Duration(milliseconds: durationMs);
+      _controller.repeat();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  void _onContentSize(Size size) {
+    if (!mounted || (size.width - _contentWidth).abs() < 0.5) return;
+    setState(() {
+      _contentWidth = size.width;
+      _syncAnimation();
+    });
+  }
+
+  void _onViewportWidth(double width) {
+    if ((width - _viewportWidth).abs() < 0.5) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || (width - _viewportWidth).abs() < 0.5) return;
+      setState(() {
+        _viewportWidth = width;
+        _syncAnimation();
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _onViewportWidth(constraints.maxWidth);
+        final bool shouldScroll =
+            _viewportWidth > 0 && _contentWidth > _viewportWidth;
+
+        if (!shouldScroll) {
+          return ClipRect(
+            child: OverflowBox(
+              minWidth: 0,
+              maxWidth: double.infinity,
+              alignment: Alignment.center,
+              child: _MeasureSize(
+                onChange: _onContentSize,
+                child: widget.child,
+              ),
+            ),
+          );
+        }
+
+        return ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            colors: [
+              Colors.transparent,
+              Colors.black,
+              Colors.black,
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.06, 0.94, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: ClipRect(
+            child: OverflowBox(
+              minWidth: 0,
+              maxWidth: double.infinity,
+              alignment: Alignment.centerLeft,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  final double dx = -_controller.value * (_contentWidth + _gap);
+                  return Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: child,
+                  );
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _MeasureSize(onChange: _onContentSize, child: widget.child),
+                    const SizedBox(width: _gap),
+                    widget.child,
+                  ],
+                ),
               ),
             ),
           ),
-          _buildAdjustButton(Icons.add, 1),
-        ],
-      ),
+        );
+      },
     );
+  }
+}
+
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  final ValueChanged<Size> onChange;
+
+  const _MeasureSize({required this.onChange, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _MeasureSizeRenderObject(onChange);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _MeasureSizeRenderObject renderObject,
+  ) {
+    renderObject.onChange = onChange;
+  }
+}
+
+class _MeasureSizeRenderObject extends RenderProxyBox {
+  ValueChanged<Size> onChange;
+  Size? _oldSize;
+
+  _MeasureSizeRenderObject(this.onChange);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final Size? newSize = child?.size;
+    if (newSize == null || _oldSize == newSize) return;
+    _oldSize = newSize;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      onChange(newSize);
+    });
   }
 }

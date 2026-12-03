@@ -12,12 +12,14 @@ class CountersGrid extends StatefulWidget {
   final Player player;
   final void Function(String, int) onCounterAdjust;
   final bool isVisible;
+  final double topMargin;
 
   const CountersGrid({
     super.key,
     required this.player,
     required this.onCounterAdjust,
     required this.isVisible,
+    this.topMargin = 0.0,
   });
 
   @override
@@ -432,23 +434,25 @@ class _CountersGridState extends State<CountersGrid> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _counterIcon(def, 28, color: color),
-                      const SizedBox(width: 8),
-                      OutlinedText(
-                        parked == null ? def.name : '${def.name} $parked',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: color,
+                      _counterIcon(def, 36, color: color),
+                      if (parked != null) ...[
+                        const SizedBox(width: 6),
+                        OutlinedText(
+                          parked,
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: color,
+                          ),
+                          useOutline: _useOutline,
+                          outlineColor: _outlineColor,
+                          strokeWidth: 3.0,
                         ),
-                        useOutline: _useOutline,
-                        outlineColor: _outlineColor,
-                        strokeWidth: 3.0,
-                      ),
+                      ],
                       const SizedBox(width: 8),
                       OutlinedIcon(
                         isActive ? Icons.check : Icons.add,
-                        size: 24,
+                        size: 28,
                         color: color,
                         useOutline: _useOutline,
                         outlineColor: _outlineColor,
@@ -510,8 +514,10 @@ class _CountersGridState extends State<CountersGrid> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(4.0),
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      padding: EdgeInsets.fromLTRB(4.0, 4.0 + widget.topMargin, 4.0, 4.0),
       child: _isPicking ? _buildPicker() : _buildGrid(),
     );
   }

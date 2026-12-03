@@ -90,23 +90,10 @@ class CounterDefinition {
       isDefault: true,
     ),
     const CounterDefinition(
-      id: 'initiative',
-      name: 'Initiative',
-      type: CounterType.toggle,
-      icon: 'd20',
-      exclusive: true,
-    ),
-    const CounterDefinition(
       id: 'citysBlessing',
       name: "City's Blessing",
       type: CounterType.toggle,
       icon: 'city',
-    ),
-    const CounterDefinition(
-      id: 'experience',
-      name: 'Experience',
-      type: CounterType.standard,
-      icon: 'xp',
     ),
     const CounterDefinition(
       id: 'rad',

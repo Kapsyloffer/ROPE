@@ -188,6 +188,12 @@ class _GameLayoutState extends State<GameLayout> {
       index,
     );
 
+    final bool touchesMenuTop =
+        (widget.players.length == 2 ||
+            widget.players.length == 3 ||
+            widget.players.length == 5) &&
+        (rotations == 0 || rotations == 2);
+
     return PlayerWidget(
       key: ValueKey(player.order),
       player: player,
@@ -204,6 +210,7 @@ class _GameLayoutState extends State<GameLayout> {
       resetTrigger: _resetTrigger,
       highlightedNotifier: _highlightedNotifier,
       isNextInQueue: isNextInQueue,
+      counterTopMargin: (touchesMenuTop && !widget.showMenu) ? 16.0 : 4.0,
     );
   }
 
