@@ -190,7 +190,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
         Settings.playerOutlineColors[widget.player.order];
 
     return Container(
-      width: 100,
+      width: 24,
       height: 4,
       decoration: BoxDecoration(
         color: _rowTextColor.withValues(alpha: 0.3),
@@ -278,6 +278,10 @@ class _LifeDisplayState extends State<LifeDisplay> {
 
   @override
   Widget build(BuildContext context) {
+    final bool showTopPill = Settings.showSwipePills && Settings.useCounters;
+    final bool showBottomPill =
+        Settings.showSwipePills && Settings.useCommanderDamage;
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -354,7 +358,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
             _buildAdjustButton(Icons.add, 1),
           ],
         ),
-        if (Settings.useCounters)
+        if (showTopPill)
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -363,7 +367,7 @@ class _LifeDisplayState extends State<LifeDisplay> {
             right: 0,
             child: IgnorePointer(child: Center(child: _buildHandlePill())),
           ),
-        if (Settings.useCommanderDamage)
+        if (showBottomPill)
           Positioned(
             bottom: 6,
             left: 0,
@@ -371,9 +375,9 @@ class _LifeDisplayState extends State<LifeDisplay> {
             child: IgnorePointer(child: Center(child: _buildHandlePill())),
           ),
         Positioned(
-          bottom: Settings.useCommanderDamage ? 22 : 12,
-          left: 12,
-          right: 12,
+          bottom: showBottomPill ? 12 : 4,
+          left: 8,
+          right: 8,
           height: 24,
           child: IgnorePointer(child: _buildActiveCountersRow()),
         ),

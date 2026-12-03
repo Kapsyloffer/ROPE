@@ -53,6 +53,18 @@ class MiscellaneousSettingsCard extends StatelessWidget {
               },
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.drag_handle),
+              title: const Text('Show Swipe Pills'),
+              value: Settings.showSwipePills,
+              onChanged: (Settings.useCounters || Settings.useCommanderDamage)
+                  ? (value) {
+                      Settings.showSwipePills = value;
+                      Settings.save();
+                      onUpdate();
+                    }
+                  : null,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.hourglass_empty),
               title: const Text('Timer hitbox covers screen (Experimental)'),
               value: Settings.passOnCenter,

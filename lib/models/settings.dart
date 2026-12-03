@@ -64,6 +64,7 @@ class Settings {
   static bool useCounters = true;
   static bool useCustomCounters = false;
   static bool passOnCenter = true;
+  static bool showSwipePills = true;
 
   static int counterPageSeconds = 3;
 
@@ -140,6 +141,7 @@ class Settings {
     prefs.setBool('useCounters', useCounters);
     prefs.setBool('useCustomCounters', useCustomCounters);
     prefs.setBool('passOnCenter', passOnCenter);
+    prefs.setBool('showSwipePills', showSwipePills);
     prefs.setInt('counterPageSeconds', counterPageSeconds);
     prefs.setString(
       'counterDefinitions',
@@ -184,6 +186,7 @@ class Settings {
     useCounters = prefs.getBool('useCounters') ?? true;
     useCustomCounters = prefs.getBool('useCustomCounters') ?? false;
     passOnCenter = prefs.getBool('passOnCenter') ?? false;
+    showSwipePills = prefs.getBool('showSwipePills') ?? true;
     counterPageSeconds = (prefs.getInt('counterPageSeconds') ?? 3).clamp(1, 60);
     customCounterDefinitions = _loadCounterDefinitions();
     playerCounterIds = _loadPlayerCounterIds();
