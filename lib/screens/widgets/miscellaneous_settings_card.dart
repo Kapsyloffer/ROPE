@@ -43,6 +43,18 @@ class MiscellaneousSettingsCard extends StatelessWidget {
               },
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.view_week_outlined),
+              title: const Text('Show Commander Damage Row'),
+              value: Settings.showCommanderDamageRow,
+              onChanged: Settings.useCommanderDamage
+                  ? (value) {
+                      Settings.showCommanderDamageRow = value;
+                      Settings.save();
+                      onUpdate();
+                    }
+                  : null,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.casino),
               title: const Text('Use Counters'),
               value: Settings.useCounters,
@@ -53,8 +65,32 @@ class MiscellaneousSettingsCard extends StatelessWidget {
               },
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.drag_handle),
-              title: const Text('Show Swipe Pills'),
+              secondary: const Icon(Icons.more_horiz),
+              title: const Text('Show Counter Row'),
+              value: Settings.showCounterRow,
+              onChanged: Settings.useCounters
+                  ? (value) {
+                      Settings.showCounterRow = value;
+                      Settings.save();
+                      onUpdate();
+                    }
+                  : null,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.tune),
+              title: const Text('Custom counters'),
+              value: Settings.useCustomCounters,
+              onChanged: Settings.useCounters
+                  ? (value) {
+                      Settings.useCustomCounters = value;
+                      Settings.save();
+                      onUpdate();
+                    }
+                  : null,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.unfold_more),
+              title: const Text('Show Swipe Indicators'),
               value: Settings.showSwipePills,
               onChanged: (Settings.useCounters || Settings.useCommanderDamage)
                   ? (value) {
@@ -73,18 +109,6 @@ class MiscellaneousSettingsCard extends StatelessWidget {
                 Settings.save();
                 onUpdate();
               },
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.tune),
-              title: const Text('Custom counters (Experimental)'),
-              value: Settings.useCustomCounters,
-              onChanged: Settings.useCounters
-                  ? (value) {
-                      Settings.useCustomCounters = value;
-                      Settings.save();
-                      onUpdate();
-                    }
-                  : null,
             ),
           ],
         ),

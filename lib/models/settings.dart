@@ -62,9 +62,11 @@ class Settings {
 
   static bool useCommanderDamage = true;
   static bool useCounters = true;
-  static bool useCustomCounters = false;
+  static bool useCustomCounters = true;
   static bool passOnCenter = true;
   static bool showSwipePills = true;
+  static bool showCounterRow = true;
+  static bool showCommanderDamageRow = true;
 
   static int counterPageSeconds = 3;
 
@@ -142,6 +144,8 @@ class Settings {
     prefs.setBool('useCustomCounters', useCustomCounters);
     prefs.setBool('passOnCenter', passOnCenter);
     prefs.setBool('showSwipePills', showSwipePills);
+    prefs.setBool('showCounterRow', showCounterRow);
+    prefs.setBool('showCommanderDamageRow', showCommanderDamageRow);
     prefs.setInt('counterPageSeconds', counterPageSeconds);
     prefs.setString(
       'counterDefinitions',
@@ -184,9 +188,11 @@ class Settings {
     burnTime = (prefs.get('burnTime') as num?)?.toDouble() ?? 1.0;
     useCommanderDamage = prefs.getBool('useCommanderDamage') ?? true;
     useCounters = prefs.getBool('useCounters') ?? true;
-    useCustomCounters = prefs.getBool('useCustomCounters') ?? false;
+    useCustomCounters = prefs.getBool('useCustomCounters') ?? true;
     passOnCenter = prefs.getBool('passOnCenter') ?? false;
     showSwipePills = prefs.getBool('showSwipePills') ?? true;
+    showCounterRow = prefs.getBool('showCounterRow') ?? true;
+    showCommanderDamageRow = prefs.getBool('showCommanderDamageRow') ?? true;
     counterPageSeconds = (prefs.getInt('counterPageSeconds') ?? 3).clamp(1, 60);
     customCounterDefinitions = _loadCounterDefinitions();
     playerCounterIds = _loadPlayerCounterIds();

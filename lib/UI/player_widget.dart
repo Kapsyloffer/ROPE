@@ -194,8 +194,8 @@ class _PlayerWidgetState extends State<PlayerWidget>
     _flipController.animateTo(target, curve: Curves.easeOutCubic);
   }
 
-  double get _minFlip => Settings.useCounters ? -1.0 : 0.0;
-  double get _maxFlip => Settings.useCommanderDamage ? 1.0 : 0.0;
+  double get _minFlip => Settings.useCommanderDamage ? -1.0 : 0.0;
+  double get _maxFlip => Settings.useCounters ? 1.0 : 0.0;
 
   ImageProvider _getImageProvider(String path) {
     if (path.startsWith('http')) {
@@ -304,19 +304,20 @@ class _PlayerWidgetState extends State<PlayerWidget>
                             return Stack(
                               fit: StackFit.expand,
                               children: [
-                                if (Settings.useCounters) ...[
+                                if (Settings.useCommanderDamage) ...[
                                   _buildFlipFace(
                                     offset: -1.0,
                                     val: val,
                                     activeIndex: -1,
-                                    child: CountersGrid(
+                                    child: CommanderDamageGrid(
                                       key: ValueKey(
-                                        '${widget.player.order}_counters',
+                                        '${widget.player.order}_commander',
                                       ),
                                       player: widget.player,
-                                      onCounterAdjust: widget.onCounterAdjust,
+                                      onCommanderDamageAdjust:
+                                          widget.onCommanderDamageAdjust,
+                                      rotations: widget.rotations,
                                       isVisible: val <= -0.5,
-                                      topMargin: widget.counterTopMargin,
                                     ),
                                   ),
                                 ],
@@ -334,20 +335,19 @@ class _PlayerWidgetState extends State<PlayerWidget>
                                     topMargin: widget.counterTopMargin,
                                   ),
                                 ),
-                                if (Settings.useCommanderDamage) ...[
+                                if (Settings.useCounters) ...[
                                   _buildFlipFace(
                                     offset: 1.0,
                                     val: val,
                                     activeIndex: 1,
-                                    child: CommanderDamageGrid(
+                                    child: CountersGrid(
                                       key: ValueKey(
-                                        '${widget.player.order}_commander',
+                                        '${widget.player.order}_counters',
                                       ),
                                       player: widget.player,
-                                      onCommanderDamageAdjust:
-                                          widget.onCommanderDamageAdjust,
-                                      rotations: widget.rotations,
+                                      onCounterAdjust: widget.onCounterAdjust,
                                       isVisible: val >= 0.5,
+                                      topMargin: widget.counterTopMargin,
                                     ),
                                   ),
                                 ],

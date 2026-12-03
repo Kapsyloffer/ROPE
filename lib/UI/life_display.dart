@@ -1,6 +1,8 @@
 import 'dart:async' as async;
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -31,6 +33,7 @@ class LifeDisplay extends StatefulWidget {
 
 class _LifeDisplayState extends State<LifeDisplay> {
   static const double _counterSpacing = 12;
+  static const double _commanderSpacing = 6;
 
   int _lifeDelta = 0;
   bool _showLifeDelta = false;
@@ -132,6 +135,14 @@ class _LifeDisplayState extends State<LifeDisplay> {
     _isHolding = false;
   }
 
+  ImageProvider _getImageProvider(String path) {
+    if (path.startsWith('http')) {
+      return CachedNetworkImageProvider(path);
+    } else {
+      return FileImage(File(path));
+    }
+  }
+
   Widget _buildAdjustButton(IconData icon, int amount) {
     bool useOutline = Settings.playerUseOutline[widget.player.order];
     Color outlineColor = Settings.playerOutlineColors[widget.player.order];
@@ -185,25 +196,17 @@ class _LifeDisplayState extends State<LifeDisplay> {
     );
   }
 
-  Widget _buildHandlePill() {
+  Widget _buildChevron({required bool pointingUp}) {
     final bool useOutline = Settings.playerUseOutline[widget.player.order];
     final Color outlineColor =
         Settings.playerOutlineColors[widget.player.order];
 
-    return Container(
-      width: 24,
-      height: 4,
-      decoration: BoxDecoration(
-        color: _rowTextColor.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(2),
-        boxShadow: useOutline
-            ? [
-                BoxShadow(
-                  color: outlineColor.withValues(alpha: 0.35),
-                  blurRadius: 2,
-                ),
-              ]
-            : null,
+    return CustomPaint(
+      size: const Size(22, 7),
+      painter: _ChevronPainter(
+        pointingUp: pointingUp,
+        color: _rowTextColor,
+        outlineColor: useOutline ? outlineColor : null,
       ),
     );
   }
@@ -267,6 +270,128 @@ class _LifeDisplayState extends State<LifeDisplay> {
     return _CounterMarquee(child: row);
   }
 
+  List<Widget> _buildCommanderDamageItems() {
+    final commanders = widget.player.commanderDamage.commanders;
+    final int count = math.min(Settings.players, commanders.length);
+    final List<Widget> badges = [];
+
+    for (int i = 0; i < count; i++) {
+      final cmd = commanders[i];
+      final bool hasPartner = Settings.hasPartner[i];
+      final int d0 = cmd.damageDealt[0];
+      final int d1 = hasPartner ? cmd.damageDealt[1] : 0;
+
+      if (d0 <= 0 && d1 <= 0) continue;
+
+      final Color bgColor = Settings.playerColors[i];
+      final Color textColor = Settings.playerTextColors[i];
+      final bool useOutline = Settings.playerUseOutline[i];
+      final Color outlineColor = Settings.playerOutlineColors[i];
+      final String imageUrl = Settings.playerImageUrls[i];
+      final String partnerImageUrl = hasPartner
+          ? Settings.playerPartnerImageUrls[i]
+          : '';
+      final bool hasAnyImage =
+          imageUrl.isNotEmpty || partnerImageUrl.isNotEmpty;
+
+      Widget damageText(int value) {
+        return OutlinedText(
+          '$value',
+          style: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            height: 1.0,
+          ),
+          useOutline: useOutline,
+          outlineColor: outlineColor,
+          strokeWidth: 2.0,
+        );
+      }
+
+      badges.add(
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: textColor.withValues(alpha: 0.45),
+              width: 2.0,
+            ),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (hasAnyImage)
+                Positioned.fill(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (imageUrl.isNotEmpty)
+                        Expanded(
+                          child: Image(
+                            image: _getImageProvider(imageUrl),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      if (partnerImageUrl.isNotEmpty)
+                        Expanded(
+                          child: Image(
+                            image: _getImageProvider(partnerImageUrl),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    damageText(d0),
+                    if (hasPartner) ...[
+                      Container(
+                        width: 1,
+                        height: 11,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        color: textColor.withValues(alpha: 0.4),
+                      ),
+                      damageText(d1),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return badges;
+  }
+
+  Widget _buildCommanderDamageRow() {
+    final List<Widget> items = _buildCommanderDamageItems();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final Widget row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: _commanderSpacing),
+          items[i],
+        ],
+      ],
+    );
+
+    return _CounterMarquee(child: row);
+  }
+
   @override
   void dispose() {
     _lifeDeltaTimer?.cancel();
@@ -278,9 +403,12 @@ class _LifeDisplayState extends State<LifeDisplay> {
 
   @override
   Widget build(BuildContext context) {
-    final bool showTopPill = Settings.showSwipePills && Settings.useCounters;
-    final bool showBottomPill =
+    final bool showTopChevron = Settings.showSwipePills && Settings.useCounters;
+    final bool showBottomChevron =
         Settings.showSwipePills && Settings.useCommanderDamage;
+    final bool showCounterRow = Settings.showCounterRow && Settings.useCounters;
+    final bool showCommanderRow =
+        Settings.showCommanderDamageRow && Settings.useCommanderDamage;
     final double notchInset = (!Settings.useTimer && Settings.players == 2)
         ? MediaQuery.viewPaddingOf(context).top
         : 0.0;
@@ -324,8 +452,8 @@ class _LifeDisplayState extends State<LifeDisplay> {
                                         .order]
                                   : Colors.red,
                             ),
-                            useOutline: Settings
-                                .playerUseOutline[widget.player.order],
+                            useOutline:
+                                Settings.playerUseOutline[widget.player.order],
                             outlineColor: Settings
                                 .playerOutlineColors[widget.player.order],
                             strokeWidth: 4.0,
@@ -373,33 +501,99 @@ class _LifeDisplayState extends State<LifeDisplay> {
                 _buildAdjustButton(Icons.add, 1),
               ],
             ),
-            if (showTopPill)
+            if (showTopChevron)
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeInOut,
-                top: 6 + widget.topMargin,
+                top: 4 + widget.topMargin,
                 left: 0,
                 right: 0,
-                child: IgnorePointer(child: Center(child: _buildHandlePill())),
+                child: IgnorePointer(
+                  child: Center(child: _buildChevron(pointingUp: false)),
+                ),
               ),
-            if (showBottomPill)
+            if (showCommanderRow)
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                top: (showTopChevron ? 14 : 4) + widget.topMargin,
+                left: 8,
+                right: 8,
+                height: 24,
+                child: IgnorePointer(child: _buildCommanderDamageRow()),
+              ),
+            if (showBottomChevron)
               Positioned(
-                bottom: 6 + notchInset,
+                bottom: 4 + notchInset,
                 left: 0,
                 right: 0,
-                child: IgnorePointer(child: Center(child: _buildHandlePill())),
+                child: IgnorePointer(
+                  child: Center(child: _buildChevron(pointingUp: true)),
+                ),
               ),
-            Positioned(
-              bottom: (showBottomPill ? 12 : 4) + noTimerMargin,
-              left: 8,
-              right: 8,
-              height: 24,
-              child: IgnorePointer(child: _buildActiveCountersRow()),
-            ),
+            if (showCounterRow)
+              Positioned(
+                bottom: (showBottomChevron ? 14 : 4) + noTimerMargin,
+                left: 8,
+                right: 8,
+                height: 24,
+                child: IgnorePointer(child: _buildActiveCountersRow()),
+              ),
           ],
         );
       },
     );
+  }
+}
+
+class _ChevronPainter extends CustomPainter {
+  final bool pointingUp;
+  final Color color;
+  final Color? outlineColor;
+
+  _ChevronPainter({
+    required this.pointingUp,
+    required this.color,
+    this.outlineColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path path = Path();
+    if (pointingUp) {
+      path.moveTo(0, size.height);
+      path.lineTo(size.width / 2, 0);
+      path.lineTo(size.width, size.height);
+    } else {
+      path.moveTo(0, 0);
+      path.lineTo(size.width / 2, size.height);
+      path.lineTo(size.width, 0);
+    }
+
+    if (outlineColor != null) {
+      final Paint outlinePaint = Paint()
+        ..color = outlineColor!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(path, outlinePaint);
+    }
+
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChevronPainter oldDelegate) {
+    return oldDelegate.pointingUp != pointingUp ||
+        oldDelegate.color != color ||
+        oldDelegate.outlineColor != outlineColor;
   }
 }
 
