@@ -118,6 +118,9 @@ class GameLayout extends StatefulWidget {
 }
 
 class _GameLayoutState extends State<GameLayout> {
+  static const double _menuHeight = 48.0;
+  static const double _logoSize = 64.0;
+
   int _resetTrigger = 0;
   final ValueNotifier<int> _highlightedNotifier = ValueNotifier<int>(-1);
   async.Timer? _rollTimer;
@@ -194,6 +197,10 @@ class _GameLayoutState extends State<GameLayout> {
             widget.players.length == 5) &&
         (rotations == 0 || rotations == 2);
 
+    final double menuOverhang = widget.showMenu
+        ? math.max(0.0, (_logoSize - _menuHeight) / 2)
+        : _logoSize / 2;
+
     return PlayerWidget(
       key: ValueKey(player.order),
       player: player,
@@ -210,7 +217,7 @@ class _GameLayoutState extends State<GameLayout> {
       resetTrigger: _resetTrigger,
       highlightedNotifier: _highlightedNotifier,
       isNextInQueue: isNextInQueue,
-      counterTopMargin: (touchesMenuTop && !widget.showMenu) ? 16.0 : 4.0,
+      counterTopMargin: touchesMenuTop ? menuOverhang : 0.0,
     );
   }
 
@@ -251,8 +258,8 @@ class _GameLayoutState extends State<GameLayout> {
             targetAnchor: Alignment.center,
             followerAnchor: Alignment.center,
             child: SizedBox(
-              width: 64,
-              height: 64,
+              width: _logoSize,
+              height: _logoSize,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onToggleMenu,
@@ -261,8 +268,8 @@ class _GameLayoutState extends State<GameLayout> {
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,
                   child: Container(
-                    width: 64,
-                    height: 64,
+                    width: _logoSize,
+                    height: _logoSize,
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(
                       color: Colors.black,
