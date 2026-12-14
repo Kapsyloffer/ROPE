@@ -177,9 +177,6 @@ class CounterDefinition {
 class PlayerCounters {
   final Map<String, Counter> activeCounters = {};
 
-  /// Taken off the player's counter board, but still shown on the life total.
-  /// A player can stop interacting with poison once the threat is gone without
-  /// wiping a count that still matters.
   final Map<String, Counter> retainedCounters = {};
 
   PlayerCounters(List<CounterDefinition> defaults) {

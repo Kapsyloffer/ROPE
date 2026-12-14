@@ -56,10 +56,8 @@ class _PlayerWidgetState extends State<PlayerWidget>
   int _lastLife = 0;
   int _lastPoison = 0;
   bool _isFlashing = false;
-  bool _isTimerFlashing = false;
   bool _isBurnTriggered = false;
   async.Timer? _flashTimer;
-  async.Timer? _timerFlashTimer;
 
   @override
   void initState() {
@@ -78,11 +76,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
 
   void _handleBurnVisual() {
     _isBurnTriggered = true;
-    if (Settings.burnMode == BurnMode.time && Settings.useTimer) {
-      _triggerTimerFlash(needsSetState: true);
-    } else {
-      _triggerFlash(needsSetState: true);
-    }
+    _triggerFlash(needsSetState: true);
   }
 
   void _triggerFlash({bool needsSetState = true}) {
@@ -104,25 +98,6 @@ class _PlayerWidgetState extends State<PlayerWidget>
     });
   }
 
-  void _triggerTimerFlash({bool needsSetState = true}) {
-    if (!mounted) return;
-    _timerFlashTimer?.cancel();
-    if (needsSetState) {
-      setState(() {
-        _isTimerFlashing = true;
-      });
-    } else {
-      _isTimerFlashing = true;
-    }
-    _timerFlashTimer = async.Timer(const Duration(milliseconds: 150), () {
-      if (mounted) {
-        setState(() {
-          _isTimerFlashing = false;
-        });
-      }
-    });
-  }
-
   @override
   void didUpdateWidget(covariant PlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -136,9 +111,7 @@ class _PlayerWidgetState extends State<PlayerWidget>
       }
       widget.player.onBurnVisual = _handleBurnVisual;
       _flashTimer?.cancel();
-      _timerFlashTimer?.cancel();
       _isFlashing = false;
-      _isTimerFlashing = false;
       _isBurnTriggered = false;
       _lastLife = widget.player.curLife;
       _lastPoison = currentPoison;
@@ -176,7 +149,6 @@ class _PlayerWidgetState extends State<PlayerWidget>
       widget.player.onBurnVisual = null;
     }
     _flashTimer?.cancel();
-    _timerFlashTimer?.cancel();
     _flipController.dispose();
     super.dispose();
   }
@@ -421,28 +393,18 @@ class _PlayerWidgetState extends State<PlayerWidget>
               if (Settings.useTimer)
                 Expanded(
                   flex: 1,
-                  child: Stack(
-                    children: [
-                      TimerDisplay(
-                        key: ValueKey(widget.player.order),
-                        player: widget.player,
-                        isNextInQueue: widget.isNextInQueue,
-                        onTimerTap: widget.onTimerTap,
-                        onTimerLongPress: widget.onTimerLongPress,
-                        onTimeAdjust: widget.onTimeAdjust,
-                        onPriorityCheck: widget.onPriorityCheck,
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            color: _isTimerFlashing
-                                ? Colors.black.withValues(alpha: 0.3)
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: GestureDetector(
+                    onVerticalDragUpdate: _onVerticalDragUpdate,
+                    onVerticalDragEnd: _onVerticalDragEnd,
+                    child: TimerDisplay(
+                    key: ValueKey(widget.player.order),
+                    player: widget.player,
+                    isNextInQueue: widget.isNextInQueue,
+                    onTimerTap: widget.onTimerTap,
+                    onTimerLongPress: widget.onTimerLongPress,
+                    onTimeAdjust: widget.onTimeAdjust,
+                    onPriorityCheck: widget.onPriorityCheck,
+                    ),
                   ),
                 ),
             ],

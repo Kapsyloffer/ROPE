@@ -270,7 +270,12 @@ class _LifeDisplayState extends State<LifeDisplay> {
     return _CounterMarquee(child: row);
   }
 
-  List<Widget> _buildCommanderDamageItems() {
+  static const double _commanderRowBaseHeight = 24.0;
+
+  double _commanderRowHeight(double maxHeight) =>
+      (maxHeight * 0.1).clamp(16.0, 56.0);
+
+  List<Widget> _buildCommanderDamageItems({double scale = 1.0}) {
     final commanders = widget.player.commanderDamage.commanders;
     final int count = math.min(Settings.players, commanders.length);
     final List<Widget> badges = [];
@@ -300,12 +305,12 @@ class _LifeDisplayState extends State<LifeDisplay> {
           style: TextStyle(
             color: textColor,
             fontWeight: FontWeight.bold,
-            fontSize: 13,
+            fontSize: 13 * scale,
             height: 1.0,
           ),
           useOutline: useOutline,
           outlineColor: outlineColor,
-          strokeWidth: 2.0,
+          strokeWidth: 2.0 * scale,
         );
       }
 
@@ -314,13 +319,13 @@ class _LifeDisplayState extends State<LifeDisplay> {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(5 * scale),
           ),
           foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(5 * scale),
             border: Border.all(
               color: textColor.withValues(alpha: 0.45),
-              width: 2.0,
+              width: 2.0 * scale,
             ),
           ),
           child: Stack(
@@ -349,16 +354,19 @@ class _LifeDisplayState extends State<LifeDisplay> {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 6 * scale,
+                  vertical: 3 * scale,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     damageText(d0),
                     if (hasPartner) ...[
                       Container(
-                        width: 1,
-                        height: 11,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: 1 * scale,
+                        height: 11 * scale,
+                        margin: EdgeInsets.symmetric(horizontal: 4 * scale),
                         color: textColor.withValues(alpha: 0.4),
                       ),
                       damageText(d1),
@@ -375,15 +383,14 @@ class _LifeDisplayState extends State<LifeDisplay> {
     return badges;
   }
 
-  Widget _buildCommanderDamageRow() {
-    final List<Widget> items = _buildCommanderDamageItems();
+  Widget _buildCommanderDamageRow(List<Widget> items, double scale) {
     if (items.isEmpty) return const SizedBox.shrink();
 
     final Widget row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (int i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: _commanderSpacing),
+          if (i > 0) SizedBox(width: _commanderSpacing * scale),
           items[i],
         ],
       ],
@@ -403,12 +410,15 @@ class _LifeDisplayState extends State<LifeDisplay> {
 
   @override
   Widget build(BuildContext context) {
-    final bool showTopChevron = Settings.showSwipePills && Settings.useCounters;
-    final bool showBottomChevron =
-        Settings.showSwipePills && Settings.useCommanderDamage;
     final bool showCounterRow = Settings.showCounterRow && Settings.useCounters;
     final bool showCommanderRow =
         Settings.showCommanderDamageRow && Settings.useCommanderDamage;
+    final bool counterRowVisible =
+        showCounterRow && _buildActiveCounterItems().isNotEmpty;
+    final bool showBottomChevron =
+        Settings.showSwipePills &&
+        Settings.useCommanderDamage &&
+        !counterRowVisible;
     final double notchInset = (!Settings.useTimer && Settings.players == 2)
         ? MediaQuery.viewPaddingOf(context).top
         : 0.0;
@@ -420,6 +430,19 @@ class _LifeDisplayState extends State<LifeDisplay> {
             : Settings.players == 2
             ? math.max(constraints.maxHeight * 0.15, notchInset + 8.0)
             : (constraints.maxHeight * 0.12).clamp(12.0, 56.0);
+
+        final double commanderRowHeight = _commanderRowHeight(
+          constraints.maxHeight,
+        );
+        final double commanderScale =
+            commanderRowHeight / _commanderRowBaseHeight;
+        final List<Widget> commanderItems = showCommanderRow
+            ? _buildCommanderDamageItems(scale: commanderScale)
+            : const [];
+        final bool showTopChevron =
+            Settings.showSwipePills &&
+            Settings.useCounters &&
+            commanderItems.isEmpty;
 
         return Stack(
           fit: StackFit.expand,
@@ -519,8 +542,13 @@ class _LifeDisplayState extends State<LifeDisplay> {
                 top: (showTopChevron ? 14 : 4) + widget.topMargin,
                 left: 8,
                 right: 8,
-                height: 24,
-                child: IgnorePointer(child: _buildCommanderDamageRow()),
+                height: commanderRowHeight,
+                child: IgnorePointer(
+                  child: _buildCommanderDamageRow(
+                    commanderItems,
+                    commanderScale,
+                  ),
+                ),
               ),
             if (showBottomChevron)
               Positioned(
